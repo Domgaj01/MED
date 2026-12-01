@@ -4,6 +4,14 @@ require_once __DIR__ . "/parts/db.php";
 require_once __DIR__ . "/classes/AdminPageController.php";
 require_once __DIR__ . "/classes/SiteContentManager.php";
 $siteSettings = (new SiteContentManager($conn))->getSettings();
+
+// Read contact form notifications.
+$contactSuccess = $_SESSION["contact_success"] ?? "";
+$contactError = $_SESSION["contact_error"] ?? "";
+
+// Remove them so they only appear once.
+unset($_SESSION["contact_success"], $_SESSION["contact_error"]);
+
 include __DIR__ . '/header.php';
 ?>
 
@@ -156,8 +164,25 @@ include __DIR__ . '/header.php';
                 </p>
             </div>
 
-            <form action="contact.php" method="POST" class="space-y-4">
+            <?php if ($contactSuccess !== ""): ?>
+    <div class="mb-6 rounded-xl border border-green-500/40 bg-green-500/10 p-4 text-green-400" role="status">
+        <?= htmlspecialchars($contactSuccess, ENT_QUOTES, "UTF-8") ?>
+    </div>
+<?php endif; ?>
 
+<?php if ($contactError !== ""): ?>
+    <div class="mb-6 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-400" role="alert">
+        <?= htmlspecialchars($contactError, ENT_QUOTES, "UTF-8") ?>
+    </div>
+
+<?php endif; ?>
+            <form action="contact.php" method="POST" class="space-y-4">
+                
+            <input
+    type="hidden"
+    name="csrf_token"
+    value="<?= AdminPageController::escape(AdminCsrfToken::get()) ?>"
+>
                 <div>
                     <label for="name" class="mb-2 block text-sm font-semibold text-background">
                         Your name
@@ -234,5 +259,24 @@ include __DIR__ . '/header.php';
 
 
 </main>
+
+
+<script>
+if (window.location.hash === "#contact") {
+    history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+    );
+}
+
+// Always start at the top when the page is refreshed.
+window.addEventListener("load", function () {
+    if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
+        window.scrollTo(0, 0);
+    }
+});
+</script>
+
 
 <?php include __DIR__ . '/footer.php'; ?>
