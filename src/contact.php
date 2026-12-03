@@ -9,7 +9,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     redirect_to("about.php#contact");
 }
 
-// Check the CSRF token.
+// Check the CSRF security token.
 if (!AdminCsrfToken::isValid($_POST["csrf_token"] ?? null)) {
     $_SESSION["contact_error"] = "Your form session expired. Please try again.";
     redirect_to("about.php#contact");
@@ -32,16 +32,24 @@ $message = isset($_POST["message"]) && is_string($_POST["message"])
     ? trim($_POST["message"])
     : "";
 
-// Validate the submitted information.
+// Count characters safely, including UTF-8 characters.
+$characterLength = function (string $value): int {
+    return function_exists("mb_strlen")
+        ? mb_strlen($value, "UTF-8")
+        : strlen($value);
+};
+
+// Validate all submitted information.
 if (
     $name === "" ||
-    mb_strlen($name, "UTF-8") > 100 ||
+    $characterLength($name) > 100 ||
+    $email === "" ||
     !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-    mb_strlen($email, "UTF-8") > 255 ||
+    $characterLength($email) > 255 ||
     $subject === "" ||
-    mb_strlen($subject, "UTF-8") > 150 ||
+    $characterLength($subject) > 150 ||
     $message === "" ||
-    mb_strlen($message, "UTF-8") > 10000
+    $characterLength($message) > 10000
 ) {
     $_SESSION["contact_error"] = "Please check your details and try again.";
     redirect_to("about.php#contact");
@@ -60,7 +68,9 @@ try {
 
     $_SESSION["contact_success"] = "Thank you! Your message has been sent successfully.";
 
-} catch (mysqli_sql_exception $exception) {
+} catch (Throwable $exception) {
+
+    // Keep technical database errors out of the public page.
     error_log("Contact form submission failed: " . $exception->getMessage());
 
     $_SESSION["contact_error"] = "Sorry, your message could not be sent. Please try again.";

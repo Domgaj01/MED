@@ -2,6 +2,7 @@
 require_once __DIR__ . "/parts/session.php";
 require_once __DIR__ . "/parts/db.php";
 require_once __DIR__ . "/classes/AdminPageController.php";
+require_once __DIR__ . "/classes/AdminCsrfToken.php";
 require_once __DIR__ . "/classes/SiteContentManager.php";
 $siteSettings = (new SiteContentManager($conn))->getSettings();
 
@@ -18,7 +19,7 @@ include __DIR__ . '/header.php';
 <main>
 
     <!-- HERO SECTION -->
-    <section class="relative isolate flex min-h-[560px] items-center justify-center overflow-hidden bg-night px-5 py-10 text-center max-[480px]:min-h-[480px] max-[480px]:px-4">
+    <section id="hero" class="relative isolate flex min-h-[560px] items-center justify-center overflow-hidden bg-night px-5 py-10 text-center max-[480px]:min-h-[480px] max-[480px]:px-4">
 
         <div class="relative z-10 mx-auto flex w-full max-w-[850px] flex-col items-center">
 
