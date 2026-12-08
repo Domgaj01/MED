@@ -291,6 +291,8 @@ $seatColumnCount = $seatsByRow === []
                                             type="button"
                                             data-seat
                                             data-seat-id="<?= (int) $seat["seat_id"] ?>"
+                                            data-seat-row="<?= $escape((string) $seat["row_number"]) ?>"
+                                            data-seat-number="<?= (int) $seat["seat_number"] ?>"
                                             aria-label="Seat <?= $escape($seatLabel) ?><?= $isOccupied ? ", occupied" : ", available" ?>"
                                             aria-pressed="false"
                                             <?= $isOccupied ? "disabled" : "" ?>
