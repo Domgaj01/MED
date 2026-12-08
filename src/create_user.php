@@ -10,11 +10,14 @@ $message = "";
 $success = false;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $username = trim($_POST["username"] ?? "");
-    $password = $_POST["password"] ?? "";
-    $confirmPassword = $_POST["confirm_password"] ?? "";
+    $usernameInput = $_POST["username"] ?? null;
+    $passwordInput = $_POST["password"] ?? null;
+    $confirmPasswordInput = $_POST["confirm_password"] ?? null;
+    $username = is_string($usernameInput) ? trim($usernameInput) : "";
+    $password = is_string($passwordInput) ? $passwordInput : "";
+    $confirmPassword = is_string($confirmPasswordInput) ? $confirmPasswordInput : "";
 
-    if ($username === "" || strlen($username) > 50) {
+    if ($username === "" || mb_strlen($username, "UTF-8") > 50) {
         $message = "Enter a username of 1 to 50 characters.";
     } elseif (strlen($password) < 8 || strlen($password) > 72) {
         $message = "Use a password between 8 and 72 characters.";

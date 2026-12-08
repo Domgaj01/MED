@@ -9,8 +9,10 @@ if (logged_in()) {
 $message = isset($_GET["logout"]) ? "You are now logged out." : "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $username = trim($_POST["username"] ?? "");
-    $password = $_POST["password"] ?? "";
+    $usernameInput = $_POST["username"] ?? null;
+    $passwordInput = $_POST["password"] ?? null;
+    $username = is_string($usernameInput) ? trim($usernameInput) : "";
+    $password = is_string($passwordInput) ? $passwordInput : "";
 
     if ($username === "" || $password === "") {
         $message = "Enter your username and password.";

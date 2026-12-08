@@ -71,11 +71,18 @@ function getProductImageUrl(?string $imageUrl): string
         return '';
     }
 
-    if (
-        preg_match('~^(https?:)?//~i', $imageUrl) ||
-        str_starts_with($imageUrl, 'data:') ||
-        str_starts_with($imageUrl, '/')
-    ) {
+    if (str_starts_with($imageUrl, '//')) {
+        return '';
+    }
+
+    if (filter_var($imageUrl, FILTER_VALIDATE_URL) !== false) {
+        $scheme = parse_url($imageUrl, PHP_URL_SCHEME);
+        return is_string($scheme) && strtolower($scheme) === 'https'
+            ? $imageUrl
+            : '';
+    }
+
+    if (str_starts_with($imageUrl, '/') && !str_contains($imageUrl, '\\')) {
         return $imageUrl;
     }
 

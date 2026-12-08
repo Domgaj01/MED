@@ -25,7 +25,7 @@ if (!$user || (int) $user["is_active"] !== 1) {
     redirect_to("login.php");
 }
 
-$username = htmlspecialchars($user["username"], ENT_QUOTES, "UTF-8");
+$username = (string) $user["username"];
 $memberSince = date("d M Y", strtotime($user["created_at"]));
 ?>
 <?php include __DIR__ . "/header.php"; ?>
@@ -44,11 +44,11 @@ $memberSince = date("d M Y", strtotime($user["created_at"]));
     <section class="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
         <div class="flex items-center gap-4">
             <div class="flex h-14 w-14 items-center justify-center rounded-full bg-[#b90504]/20 text-xl font-bold text-red-200">
-                <?= strtoupper(substr($username, 0, 1)) ?>
+                <?= htmlspecialchars(strtoupper(mb_substr($username, 0, 1, "UTF-8")), ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>
             </div>
 
             <div>
-                <h2 class="text-xl font-bold"><?= $username ?></h2>
+                <h2 class="text-xl font-bold"><?= htmlspecialchars($username, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></h2>
                 <p class="text-sm text-white/50">Customer account</p>
             </div>
         </div>
@@ -58,7 +58,7 @@ $memberSince = date("d M Y", strtotime($user["created_at"]));
                 <p class="text-xs uppercase tracking-wide text-white/40">
                     Username
                 </p>
-                <p class="mt-2 font-medium"><?= $username ?></p>
+                <p class="mt-2 font-medium"><?= htmlspecialchars($username, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></p>
             </div>
 
             <div>

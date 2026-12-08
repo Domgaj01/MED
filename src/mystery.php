@@ -223,6 +223,10 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                             $releaseYear = !empty($movie["movie_release_date"])
                                 ? date("Y", strtotime($movie["movie_release_date"]))
                                 : "";
+                            $posterUrl = $movie["movie_poster_url"] ?? "";
+                            $posterUrl = is_string($posterUrl) && AdminPageController::isValidHttpsUrl($posterUrl)
+                                ? $posterUrl
+                                : "";
                             ?>
 
                             <label class="group cursor-pointer">
@@ -239,10 +243,10 @@ $step = empty($selectedGenreIds) ? 1 : 2;
 
                                     <div class="relative aspect-[2/3] overflow-hidden bg-[#252525]">
 
-                                        <?php if (!empty($movie["movie_poster_url"])): ?>
+                                        <?php if ($posterUrl !== ""): ?>
 
                                             <img
-                                                src="<?= AdminPageController::escape($movie["movie_poster_url"]) ?>"
+                                                src="<?= AdminPageController::escape($posterUrl) ?>"
                                                 alt="<?= AdminPageController::escape($movie["movie_title"]) ?>"
                                                 class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                                 loading="lazy"

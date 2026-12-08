@@ -146,10 +146,10 @@ $products = $page->products;
                     >
                         <?php foreach (["popcorn", "snacks", "drinks"] as $category): ?>
                             <option
-                                value="<?= $category ?>"
+                                value="<?= AdminPageController::escape($category) ?>"
                                 <?= $product["category"] === $category ? "selected" : "" ?>
                             >
-                                <?= ucfirst($category) ?>
+                                <?= AdminPageController::escape(ucfirst($category)) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

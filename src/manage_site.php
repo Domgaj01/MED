@@ -70,17 +70,17 @@ $days = [
                     <?php foreach ($days as $day => $dayLabel): ?>
                         <?php $hours = $openingHours[$day] ?? ["opens_at" => null, "closes_at" => null, "is_closed" => 1]; ?>
                         <div class="grid items-center gap-3 rounded-xl border border-white/10 p-4 sm:grid-cols-[minmax(6rem,1fr)_1fr_1fr_auto]">
-                            <span class="text-sm font-semibold"><?= $dayLabel ?></span>
-                            <label class="text-xs text-white/60" for="opens-<?= $day ?>">
+                            <span class="text-sm font-semibold"><?= AdminPageController::escape($dayLabel) ?></span>
+                            <label class="text-xs text-white/60" for="opens-<?= AdminPageController::escape((string) $day) ?>">
                                 Opens
-                                <input class="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-2 text-sm text-background" id="opens-<?= $day ?>" name="opening_hours[<?= $day ?>][opens_at]" type="time" value="<?= AdminPageController::escape($hours["opens_at"] !== null ? substr($hours["opens_at"], 0, 5) : "") ?>">
+                                <input class="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-2 text-sm text-background" id="opens-<?= AdminPageController::escape((string) $day) ?>" name="opening_hours[<?= AdminPageController::escape((string) $day) ?>][opens_at]" type="time" value="<?= AdminPageController::escape($hours["opens_at"] !== null ? substr($hours["opens_at"], 0, 5) : "") ?>">
                             </label>
-                            <label class="text-xs text-white/60" for="closes-<?= $day ?>">
+                            <label class="text-xs text-white/60" for="closes-<?= AdminPageController::escape((string) $day) ?>">
                                 Closes
-                                <input class="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-2 text-sm text-background" id="closes-<?= $day ?>" name="opening_hours[<?= $day ?>][closes_at]" type="time" value="<?= AdminPageController::escape($hours["closes_at"] !== null ? substr($hours["closes_at"], 0, 5) : "") ?>">
+                                <input class="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-2 text-sm text-background" id="closes-<?= AdminPageController::escape((string) $day) ?>" name="opening_hours[<?= AdminPageController::escape((string) $day) ?>][closes_at]" type="time" value="<?= AdminPageController::escape($hours["closes_at"] !== null ? substr($hours["closes_at"], 0, 5) : "") ?>">
                             </label>
                             <label class="inline-flex items-center gap-2 text-sm">
-                                <input type="checkbox" name="opening_hours[<?= $day ?>][is_closed]" value="1" <?= (int) $hours["is_closed"] === 1 ? "checked" : "" ?>>
+                                <input type="checkbox" name="opening_hours[<?= AdminPageController::escape((string) $day) ?>][is_closed]" value="1" <?= (int) $hours["is_closed"] === 1 ? "checked" : "" ?>>
                                 Closed
                             </label>
                         </div>

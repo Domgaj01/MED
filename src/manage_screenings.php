@@ -83,7 +83,7 @@ $screenings = $page->screenings;
                     Status
                     <select class="mt-2 h-12 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-3 text-background" id="screening-status" name="status" required>
                         <?php foreach (["scheduled" => "Scheduled", "cancelled" => "Cancelled", "completed" => "Completed"] as $statusValue => $statusLabel): ?>
-                            <option value="<?= $statusValue ?>" <?= ($screening["status"] ?? "scheduled") === $statusValue ? "selected" : "" ?>><?= $statusLabel ?></option>
+                            <option value="<?= AdminPageController::escape($statusValue) ?>" <?= ($screening["status"] ?? "scheduled") === $statusValue ? "selected" : "" ?>><?= AdminPageController::escape($statusLabel) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>

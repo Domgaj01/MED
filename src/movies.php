@@ -99,7 +99,7 @@ $result->free();
                                     <h3 class="text-base font-bold"><?= htmlspecialchars($movie['movie_title']) ?></h3>
                                     <span class="shrink-0 text-xs text-[#929292]"><?= date('Y', strtotime($movie['movie_release_date'])) ?></span>
                                 </div>
-                                <p class="mt-1 text-sm text-[#929292]"><?= htmlspecialchars(implode(' · ', $movieGenres)) ?> · <?= $hours ?>h <?= sprintf('%02d', $minutes) ?>m</p>
+                                <p class="mt-1 text-sm text-[#929292]"><?= htmlspecialchars(implode(' · ', $movieGenres), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> · <?= htmlspecialchars((string) $hours, ENT_QUOTES, 'UTF-8') ?>h <?= htmlspecialchars(sprintf('%02d', $minutes), ENT_QUOTES, 'UTF-8') ?>m</p>
                                 <a class="mt-4 inline-flex text-sm font-semibold text-accent transition-colors hover:text-red-300" href="book-tickets.php?movie_id=<?= (int) $movie['movie_id'] ?>">View showtimes <span class="ml-1" aria-hidden="true">→</span></a>
                             </div>
                         </article>

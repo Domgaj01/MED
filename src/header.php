@@ -134,7 +134,7 @@ if (logged_in()) {
                     "manage_movies.php" => "Movies",
                     "manage_genres.php" => "Genres",
                     "manage_screenings.php" => "Screenings",
-                    "manage_foods.php" => "Food &amp; drinks",
+                    "manage_foods.php" => "Food & drinks",
                     "manage_site.php" => "Website content",
                     "manage_news.php" => "News",
                 ] as $adminPage => $label): ?>
@@ -143,7 +143,7 @@ if (logged_in()) {
                         class="text-sm font-semibold text-white/65 transition-colors hover:text-white"
                         href="<?= htmlspecialchars($adminPage, ENT_QUOTES, "UTF-8") ?>"
                         <?= $currentAdminPage === $adminPage ? 'aria-current="page"' : "" ?>
-                    ><?= $label ?></a>
+                    ><?= htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?></a>
 
                 <?php endforeach; ?>
 

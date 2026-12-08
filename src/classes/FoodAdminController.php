@@ -86,8 +86,8 @@ class FoodAdminController extends AdminPageController
             $this->error = "Choose a valid product category.";
         } elseif ($displayOrder === false || $displayOrder < 0) {
             $this->error = "Display order must be zero or a positive number.";
-        } elseif ($product["image_url"] !== "" && filter_var($product["image_url"], FILTER_VALIDATE_URL) === false) {
-            $this->error = "Enter a valid image URL.";
+        } elseif ($product["image_url"] !== "" && !self::isValidHttpsUrl($product["image_url"])) {
+            $this->error = "Enter a valid HTTPS image URL.";
         } else {
             try {
                 $product["price"] = (float) $price;

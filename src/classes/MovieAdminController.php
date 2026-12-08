@@ -86,8 +86,8 @@ class MovieAdminController extends AdminPageController
             $this->error = "Language is required and must be no more than 50 characters.";
         } elseif (strlen($movie["movie_poster_url"]) > 255) {
             $this->error = "Poster URL must be no more than 255 characters.";
-        } elseif ($movie["movie_poster_url"] !== "" && filter_var($movie["movie_poster_url"], FILTER_VALIDATE_URL) === false) {
-            $this->error = "Enter a valid poster URL.";
+        } elseif ($movie["movie_poster_url"] !== "" && !self::isValidHttpsUrl($movie["movie_poster_url"])) {
+            $this->error = "Enter a valid HTTPS poster URL.";
         } else {
             try {
                 $this->selectedMovieId = $this->movieManager->save(

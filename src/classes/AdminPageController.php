@@ -18,7 +18,17 @@ abstract class AdminPageController
 
     public static function escape(string $value): string
     {
-        return htmlspecialchars($value, ENT_QUOTES, "UTF-8");
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+    }
+
+    public static function isValidHttpsUrl(string $value): bool
+    {
+        if (filter_var($value, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
+
+        $scheme = parse_url($value, PHP_URL_SCHEME);
+        return is_string($scheme) && strtolower($scheme) === "https";
     }
 
     protected function redirectTo(string $location): void
