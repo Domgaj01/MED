@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . "/AdminPageController.php";
 require_once __DIR__ . "/MysteryGenreManager.php";
 require_once __DIR__ . "/MysteryMovieManager.php";
@@ -12,6 +13,7 @@ class MysteryCinemaController extends AdminPageController
     private array $selectedGenreIds = [];
     private array $movies = [];
     private array $selectedMovieIds = [];
+    private ?array $matchedMovie = null;
 
     public function __construct(
         mysqli $connection,
@@ -49,6 +51,19 @@ class MysteryCinemaController extends AdminPageController
 
         if ($requestMethod === "POST") {
             $this->handleMovieSelection($post);
+            $this->handleCreateMatch($post);
+        }
+
+        // Load previously created match.
+        $matchedMovieId = $_SESSION["mystery_match_movie_id"] ?? null;
+
+        if ($matchedMovieId !== null) {
+            foreach ($this->movies as $movie) {
+                if ((int) $movie["movie_id"] === (int) $matchedMovieId) {
+                    $this->matchedMovie = $movie;
+                    break;
+                }
+            }
         }
     }
 
@@ -104,11 +119,15 @@ class MysteryCinemaController extends AdminPageController
         $_SESSION["mystery_genre_ids"] = $validGenreIds;
         $_SESSION["mystery_genre_names"] = $validGenreNames;
 
-        // Reset movie selection when genres change.
-        unset($_SESSION["mystery_movie_ids"]);
+        // Reset movie selection and previous match when genres change.
+        unset(
+            $_SESSION["mystery_movie_ids"],
+            $_SESSION["mystery_match_movie_id"]
+        );
 
         $this->selectedGenreIds = $validGenreIds;
         $this->selectedMovieIds = [];
+        $this->matchedMovie = null;
 
         $this->message = "Your favourite genres have been saved successfully.";
     }
@@ -168,10 +187,55 @@ class MysteryCinemaController extends AdminPageController
         }
 
         $_SESSION["mystery_movie_ids"] = $validMovieIds;
+        unset($_SESSION["mystery_match_movie_id"]);
 
         $this->selectedMovieIds = $validMovieIds;
+        $this->matchedMovie = null;
 
         $this->message = "Your favourite films have been saved successfully.";
+    }
+
+    /**
+     * Creates a mystery match from available movies,
+     * excluding the user's three favourite movies.
+     */
+    private function handleCreateMatch(array $post): void
+    {
+        if (($post["action"] ?? "") !== "create_match") {
+            return;
+        }
+
+        if (!$this->verifyCsrfToken($post)) {
+            return;
+        }
+
+        if (count($this->selectedMovieIds) !== 3) {
+            $this->error = "Najskôr vyber presne 3 obľúbené filmy.";
+            return;
+        }
+
+        $candidateMovies = [];
+
+        foreach ($this->movies as $movie) {
+            $movieId = (int) $movie["movie_id"];
+
+            if (!in_array($movieId, $this->selectedMovieIds, true)) {
+                $candidateMovies[] = $movie;
+            }
+        }
+
+        if (empty($candidateMovies)) {
+            $this->error = "Nemáme dostatok filmov na vytvorenie Mystery Match.";
+            return;
+        }
+
+        $randomIndex = array_rand($candidateMovies);
+        $matchedMovie = $candidateMovies[$randomIndex];
+
+        $_SESSION["mystery_match_movie_id"] = (int) $matchedMovie["movie_id"];
+
+        $this->matchedMovie = $matchedMovie;
+        $this->message = "Your Mystery Match has been created!";
     }
 
     public function getGenres(): array
@@ -192,5 +256,10 @@ class MysteryCinemaController extends AdminPageController
     public function getSelectedMovieIds(): array
     {
         return $this->selectedMovieIds;
+    }
+
+    public function getMatchedMovie(): ?array
+    {
+        return $this->matchedMovie;
     }
 }

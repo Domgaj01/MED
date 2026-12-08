@@ -183,19 +183,47 @@ CREATE TABLE active_seat_reservations (
         ON DELETE RESTRICT ON UPDATE CASCADE
 )engine=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- FOOD DRINKS: CATEGORY ENTITY FIX
+
+CREATE TABLE IF NOT EXISTS food_drinks_categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    category_name VARCHAR(50) NOT NULL UNIQUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS food_drinks_products (
     product_id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(100) NOT NULL,
     description VARCHAR(255) NULL,
     image_url VARCHAR(500) NULL,
     price DECIMAL(8,2) NOT NULL,
-    category ENUM('popcorn', 'snacks', 'drinks') NOT NULL,
+    category_id INT NOT NULL,
     is_available TINYINT(1) NOT NULL DEFAULT 1,
     display_order INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
     INDEX idx_food_drinks_category_available_order
-        (category, is_available, display_order)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        (category_id, is_available, display_order),
+
+    UNIQUE KEY uq_food_drinks_product_category
+        (title, category_id),
+
+    CONSTRAINT fk_food_drinks_category
+        FOREIGN KEY (category_id)
+        REFERENCES food_drinks_categories(category_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
+
+-- Initial categories
+INSERT IGNORE INTO food_drinks_categories (category_name)
+VALUES
+('popcorn'),
+('snacks'),
+('drinks');
+
 
 CREATE TABLE mystery_preferences (
     preference_id INT AUTO_INCREMENT PRIMARY KEY,

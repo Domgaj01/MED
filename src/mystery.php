@@ -24,7 +24,37 @@ $movies = $page->getMovies();
 $selectedMovieIds = $page->getSelectedMovieIds();
 $csrfToken = $page->csrfToken;
 
-$step = empty($selectedGenreIds) ? 1 : 2;
+$selectedGenreNames = $_SESSION["mystery_genre_names"] ?? [];
+$matchedMovie = $page->getMatchedMovie();
+
+// Prepare the three selected movies for Step 3.
+$selectedMovieIdInts = array_map("intval", $selectedMovieIds);
+
+$selectedMovies = array_values(array_filter(
+    $movies,
+    fn($movie) => in_array(
+        (int) $movie["movie_id"],
+        $selectedMovieIdInts,
+        true
+    )
+));
+
+// Determine the current step.
+if (empty($selectedGenreIds)) {
+    $step = 1;
+} elseif (count($selectedMovies) !== 3) {
+    $step = 2;
+} else {
+    $step = 3;
+}
+
+// Allow the user to return to Step 2 using Edit Picks.
+if (
+    ($_GET["step"] ?? "") === "2"
+    && !empty($selectedGenreIds)
+) {
+    $step = 2;
+}
 
 ?>
 
@@ -35,52 +65,75 @@ $step = empty($selectedGenreIds) ? 1 : 2;
     <div class="mx-auto max-w-5xl">
 
         <!-- Progress steps -->
+
         <div class="mx-auto mb-16 flex max-w-3xl items-start justify-between">
 
             <div class="flex flex-col items-center text-center">
                 <div class="flex h-14 w-14 items-center justify-center rounded-full border-4 border-red-900 bg-red-700 font-bold">
                     1
                 </div>
+
                 <span class="mt-3 text-sm font-semibold">
                     Choose Genres
                 </span>
             </div>
 
-            <div class="mt-7 h-[3px] flex-1 <?= $step === 2 ? 'bg-red-700' : 'bg-white/15' ?>"></div>
+            <div class="mt-7 h-[3px] flex-1 <?= $step >= 2 ? 'bg-red-700' : 'bg-white/15' ?>"></div>
 
             <div class="flex flex-col items-center text-center">
-                <div class="flex h-14 w-14 items-center justify-center rounded-full <?= $step === 2 ? 'border-4 border-red-900 bg-red-700' : 'bg-white/15 text-white/50' ?> font-bold">
+
+                <div class="flex h-14 w-14 items-center justify-center rounded-full
+                    <?= $step >= 2 ? 'border-4 border-red-900 bg-red-700' : 'bg-white/15 text-white/50' ?>
+                    font-bold">
+
                     2
+
                 </div>
-                <span class="mt-3 text-sm <?= $step === 2 ? 'font-semibold' : 'text-white/50' ?>">
+
+                <span class="mt-3 text-sm <?= $step >= 2 ? 'font-semibold' : 'text-white/50' ?>">
                     Pick 3 Films
                 </span>
+
             </div>
 
-            <div class="mt-7 h-[3px] flex-1 bg-white/15"></div>
+            <div class="mt-7 h-[3px] flex-1 <?= $step === 3 ? 'bg-red-700' : 'bg-white/15' ?>"></div>
 
             <div class="flex flex-col items-center text-center">
-                <div class="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 font-bold text-white/50">
+
+                <div class="flex h-14 w-14 items-center justify-center rounded-full
+                    <?= $step === 3 ? 'border-4 border-red-900 bg-red-700' : 'bg-white/15 text-white/50' ?>
+                    font-bold">
+
                     3
+
                 </div>
-                <span class="mt-3 text-sm text-white/50">
+
+                <span class="mt-3 text-sm <?= $step === 3 ? 'font-semibold' : 'text-white/50' ?>">
                     Create Match
                 </span>
+
             </div>
 
         </div>
 
+
         <!-- Messages -->
+
         <?php if ($page->message !== ""): ?>
+
             <p class="mb-6 text-center text-sm text-green-400" role="status">
                 <?= AdminPageController::escape($page->message) ?>
             </p>
+
         <?php endif; ?>
 
+
         <?php if ($page->error !== ""): ?>
+
             <p class="mb-6 text-center text-sm text-red-400" role="alert">
                 <?= AdminPageController::escape($page->error) ?>
             </p>
+
         <?php endif; ?>
 
 
@@ -100,6 +153,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
 
             </div>
 
+
             <form action="mystery.php" method="post" id="genre-form">
 
                 <input
@@ -114,13 +168,19 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                     value="select_genres"
                 >
 
+
                 <div class="mx-auto grid max-w-4xl grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
 
                     <?php foreach ($genres as $genre): ?>
 
                         <?php
                         $genreId = (int) $genre["genre_id"];
-                        $isSelected = in_array($genreId, $selectedGenreIds, true);
+
+                        $isSelected = in_array(
+                            $genreId,
+                            $selectedGenreIds,
+                            true
+                        );
                         ?>
 
                         <label class="cursor-pointer">
@@ -145,6 +205,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
 
                 </div>
 
+
                 <div class="mt-16 flex justify-center">
 
                     <button
@@ -161,7 +222,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
             </form>
 
 
-        <?php else: ?>
+        <?php elseif ($step === 2): ?>
 
             <!-- STEP 2: MOVIES -->
 
@@ -176,14 +237,19 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                 </p>
 
                 <p class="mt-6 text-xl font-bold">
+
                     Selected:
+
                     <span id="selected-count" class="text-red-500">
                         <?= count($selectedMovieIds) ?>
                     </span>
+
                     <span class="text-white/50">/ 3</span>
+
                 </p>
 
             </div>
+
 
             <?php if (empty($movies)): ?>
 
@@ -192,6 +258,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                 </p>
 
             <?php else: ?>
+
 
                 <form action="mystery.php" method="post" id="movie-form">
 
@@ -207,11 +274,13 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                         value="select_movies"
                     >
 
+
                     <div class="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
 
                         <?php foreach ($movies as $movie): ?>
 
                             <?php
+
                             $movieId = (int) $movie["movie_id"];
 
                             $isSelected = in_array(
@@ -223,10 +292,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                             $releaseYear = !empty($movie["movie_release_date"])
                                 ? date("Y", strtotime($movie["movie_release_date"]))
                                 : "";
-                            $posterUrl = $movie["movie_poster_url"] ?? "";
-                            $posterUrl = is_string($posterUrl) && AdminPageController::isValidHttpsUrl($posterUrl)
-                                ? $posterUrl
-                                : "";
+
                             ?>
 
                             <label class="group cursor-pointer">
@@ -239,14 +305,15 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                                     <?= $isSelected ? "checked" : "" ?>
                                 >
 
+
                                 <div class="overflow-hidden rounded-2xl border-[3px] border-[#292929] bg-[#1a1a1a] transition-all hover:border-red-700 peer-checked:border-red-600 peer-checked:bg-red-950/30">
 
                                     <div class="relative aspect-[2/3] overflow-hidden bg-[#252525]">
 
-                                        <?php if ($posterUrl !== ""): ?>
+                                        <?php if (!empty($movie["movie_poster_url"])): ?>
 
                                             <img
-                                                src="<?= AdminPageController::escape($posterUrl) ?>"
+                                                src="<?= AdminPageController::escape($movie["movie_poster_url"]) ?>"
                                                 alt="<?= AdminPageController::escape($movie["movie_title"]) ?>"
                                                 class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                                 loading="lazy"
@@ -260,11 +327,18 @@ $step = empty($selectedGenreIds) ? 1 : 2;
 
                                         <?php endif; ?>
 
+
                                         <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
 
+
                                         <div class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/40 bg-black/60 text-white">
-                                            <span class="selection-check hidden text-xl font-bold">✓</span>
+
+                                            <span class="selection-check hidden text-xl font-bold">
+                                                ✓
+                                            </span>
+
                                         </div>
+
 
                                         <div class="absolute bottom-0 left-0 right-0 p-4">
 
@@ -273,11 +347,15 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                                             </h3>
 
                                             <p class="mt-1 text-sm text-white/60">
+
                                                 <?= AdminPageController::escape($releaseYear) ?>
 
                                                 <?php if (!empty($movie["movie_duration"])): ?>
+
                                                     · <?= (int) $movie["movie_duration"] ?> min
+
                                                 <?php endif; ?>
+
                                             </p>
 
                                         </div>
@@ -292,6 +370,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
 
                     </div>
 
+
                     <p
                         id="movie-error"
                         class="mt-6 hidden text-center text-red-400"
@@ -299,6 +378,7 @@ $step = empty($selectedGenreIds) ? 1 : 2;
                     >
                         Please select exactly 3 films.
                     </p>
+
 
                     <div class="mt-12 flex justify-center">
 
@@ -317,11 +397,189 @@ $step = empty($selectedGenreIds) ? 1 : 2;
 
             <?php endif; ?>
 
+
+        <?php else: ?>
+
+            <!-- STEP 3: CREATE MATCH -->
+
+
+            <div class="mb-12 text-center">
+
+                <h1 class="text-3xl font-bold md:text-4xl">
+                    Ready to create your mystery match?
+                </h1>
+
+                <p class="mt-4 text-lg text-white/50">
+
+                    Based on your love of
+                    <?= AdminPageController::escape(implode(" and ", $selectedGenreNames)) ?>
+                    and your 3 picks, we'll find the perfect surprise film.
+
+                </p>
+
+            </div>
+
+
+            <!-- SUMMARY CARD -->
+
+            <div class="mx-auto max-w-5xl rounded-3xl border border-[#292929] bg-[#1a1a1a] p-8 md:p-10">
+
+
+                <!-- SELECTED GENRES -->
+
+                <div class="mb-8">
+
+                    <p class="mb-4 text-lg uppercase tracking-wide text-white/50">
+                        Your favourite genre
+                    </p>
+
+                    <div class="flex flex-wrap gap-3">
+
+                        <?php foreach ($selectedGenreNames as $genreName): ?>
+
+                            <span class="rounded-full border border-red-900 bg-red-950/30 px-7 py-4 text-xl font-bold">
+
+                                <?= AdminPageController::escape($genreName) ?>
+
+                            </span>
+
+                        <?php endforeach; ?>
+
+                    </div>
+
+                </div>
+
+
+                <!-- SELECTED MOVIES -->
+
+                <div>
+
+                    <p class="mb-5 text-lg uppercase tracking-wide text-white/50">
+                        Films you love
+                    </p>
+
+
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+
+                        <?php foreach ($selectedMovies as $movie): ?>
+
+                            <div class="text-center">
+
+                                <div class="aspect-[2/3] overflow-hidden rounded-xl bg-[#252525]">
+
+                                    <?php if (!empty($movie["movie_poster_url"])): ?>
+
+                                        <img
+                                            src="<?= AdminPageController::escape($movie["movie_poster_url"]) ?>"
+                                            alt="<?= AdminPageController::escape($movie["movie_title"]) ?>"
+                                            class="h-full w-full object-cover"
+                                            loading="lazy"
+                                        >
+
+                                    <?php else: ?>
+
+                                        <div class="flex h-full items-center justify-center p-4 text-white/30">
+                                            No poster available
+                                        </div>
+
+                                    <?php endif; ?>
+
+                                </div>
+
+
+                                <p class="mt-3 text-lg font-medium">
+                                    <?= AdminPageController::escape($movie["movie_title"]) ?>
+                                </p>
+
+                            </div>
+
+                        <?php endforeach; ?>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- MYSTERY MATCH RESULT -->
+
+            <?php if ($matchedMovie !== null): ?>
+
+                <div class="mx-auto mt-10 max-w-sm text-center">
+
+                    <h2 class="mb-5 text-2xl font-bold text-red-500">
+                        Your Mystery Match!
+                    </h2>
+
+                    <?php if (!empty($matchedMovie["movie_poster_url"])): ?>
+
+                        <img
+                            src="<?= AdminPageController::escape($matchedMovie["movie_poster_url"]) ?>"
+                            alt="<?= AdminPageController::escape($matchedMovie["movie_title"]) ?>"
+                            class="mx-auto w-full rounded-2xl"
+                        >
+
+                    <?php endif; ?>
+
+                    <h3 class="mt-5 text-2xl font-bold">
+                        <?= AdminPageController::escape($matchedMovie["movie_title"]) ?>
+                    </h3>
+
+                </div>
+
+            <?php endif; ?>
+
+
+            <!-- BUTTONS -->
+
+            <div class="mt-12 flex flex-col justify-center gap-5 sm:flex-row">
+
+
+                <a
+                    href="mystery.php?step=2"
+                    class="rounded-2xl border border-[#292929] px-10 py-6 text-center text-xl font-medium text-white/60 transition hover:border-white/30 hover:text-white"
+                >
+                    ← Edit Picks
+                </a>
+
+
+                <?php if ($matchedMovie === null): ?>
+
+                    <form action="mystery.php" method="post">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?= AdminPageController::escape($csrfToken) ?>"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="create_match"
+                        >
+
+                        <button
+                            type="submit"
+                            class="w-full rounded-2xl bg-red-700 px-10 py-6 text-xl font-bold text-white transition hover:bg-red-600 sm:min-w-[500px]"
+                        >
+                            Create My Mystery Match
+                        </button>
+
+                    </form>
+
+                <?php endif; ?>
+
+            </div>
+
+
         <?php endif; ?>
 
     </div>
 
 </main>
+
 
 <script>
 
@@ -440,5 +698,6 @@ $step = empty($selectedGenreIds) ? 1 : 2;
     }
 
 </script>
+
 
 <?php include __DIR__ . "/footer.php"; ?>
