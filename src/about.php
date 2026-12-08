@@ -263,18 +263,14 @@ include __DIR__ . '/header.php';
 
 
 <script>
-if (window.location.hash === "#contact") {
-    history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search
-    );
-}
-
-// Always start at the top when the page is refreshed.
 window.addEventListener("load", function () {
-    if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
-        window.scrollTo(0, 0);
+    const navigation = performance.getEntriesByType("navigation")[0];
+
+    if (
+        window.location.hash === "#contact" &&
+        navigation?.type === "reload"
+    ) {
+        window.location.replace("index.php");
     }
 });
 </script>
