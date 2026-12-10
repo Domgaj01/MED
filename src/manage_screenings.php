@@ -143,13 +143,14 @@ $screenings = $page->screenings;
             <p class="mt-4 rounded-xl border border-white/10 p-5 text-sm text-white/60">No screenings are in the database yet.</p>
         <?php else: ?>
             <div class="mt-4 overflow-x-auto rounded-xl border border-white/10">
-                <table class="w-full min-w-[700px] text-left text-sm">
+                <table class="w-full min-w-[850px] text-left text-sm">
                     <thead class="bg-white/[0.04] text-xs uppercase tracking-wide text-white/60">
                         <tr>
                             <th class="px-4 py-3 font-semibold" scope="col">Movie</th>
                             <th class="px-4 py-3 font-semibold" scope="col">Date and time</th>
                             <th class="px-4 py-3 font-semibold" scope="col">Hall</th>
                             <th class="px-4 py-3 font-semibold" scope="col">Type</th>
+                            <th class="px-4 py-3 font-semibold" scope="col">Seats available</th>
                             <th class="px-4 py-3 font-semibold" scope="col">Status</th>
                             <th class="px-4 py-3 text-right font-semibold" scope="col">Action</th>
                         </tr>
@@ -161,6 +162,13 @@ $screenings = $page->screenings;
                                 <td class="whitespace-nowrap px-4 py-4 text-white/70"><?= AdminPageController::escape(date("d M Y, H:i", strtotime($listedScreening["start_time"]))) ?></td>
                                 <td class="px-4 py-4 text-white/70"><?= AdminPageController::escape($listedScreening["hall_name"]) ?></td>
                                 <td class="px-4 py-4 text-white/70"><?= AdminPageController::escape($listedScreening["screening_type"]) ?></td>
+                                <td class="whitespace-nowrap px-4 py-4 text-white/70">
+                                    <?php if ($listedScreening["seats_available"] !== null): ?>
+                                        <?= (int) $listedScreening["seats_available"] ?> / <?= (int) $listedScreening["total_seats"] ?>
+                                    <?php else: ?>
+                                        —
+                                    <?php endif; ?>
+                                </td>
                                 <td class="px-4 py-4">
                                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold <?= $listedScreening["status"] === "scheduled" ? "bg-emerald-400/10 text-emerald-200" : "bg-white/10 text-white/70" ?>">
                                         <?= AdminPageController::escape(ucfirst($listedScreening["status"])) ?>

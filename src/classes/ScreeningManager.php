@@ -49,10 +49,13 @@ class ScreeningManager
         $result = $this->connection->query(
             "SELECT screening.screening_id, screening.movie_id, screening.hall_id,
                     screening.start_time, screening.end_time, screening.screening_type,
-                    screening.status, movie.movie_title, hall.hall_name
+                    screening.status, movie.movie_title, hall.hall_name,
+                    availability.total_seats, availability.seats_available
              FROM screenings AS screening
              LEFT JOIN MOVIES AS movie ON movie.movie_id = screening.movie_id
              INNER JOIN halls AS hall ON hall.hall_id = screening.hall_id
+             LEFT JOIN v_screening_availability AS availability
+                ON availability.screening_id = screening.screening_id
              ORDER BY screening.start_time DESC
              LIMIT 100"
         );
