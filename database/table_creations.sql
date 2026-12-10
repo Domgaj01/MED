@@ -109,7 +109,7 @@ CREATE TABLE screening_ticket_prices (
 
 CREATE TABLE bookings (
     booking_id INT AUTO_INCREMENT PRIMARY KEY,
-    customer_id INT NOT NULL,
+    customer_id INT NULL,
     screening_id INT NOT NULL,
     booking_status VARCHAR(20) NOT NULL DEFAULT 'pending',
     booking_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
