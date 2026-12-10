@@ -70,6 +70,11 @@ if (logged_in()) {
 
             <a
                 class="whitespace-nowrap text-sm font-medium text-[#a6a6a6] transition-colors hover:text-background focus-visible:text-background focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-background max-[480px]:text-xs"
+                href="./venues.php"
+            >Our Halls</a>
+
+            <a
+                class="whitespace-nowrap text-sm font-medium text-[#a6a6a6] transition-colors hover:text-background focus-visible:text-background focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-background max-[480px]:text-xs"
                 href="./mystery.php"
             >Mystery Cinema</a>
 

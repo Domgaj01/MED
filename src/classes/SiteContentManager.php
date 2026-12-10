@@ -42,6 +42,69 @@ class SiteContentManager
         return $openingHours;
     }
 
+    public function getActiveHallsWithCapacity(): array
+    {
+        $result = $this->connection->query(
+            "SELECT hall.hall_id, hall.hall_name, hall.is_mystery_hall,
+                    COUNT(seat.seat_id) AS seat_capacity
+             FROM halls AS hall
+             LEFT JOIN seats AS seat
+                ON seat.hall_id = hall.hall_id
+               AND seat.is_active = 1
+             WHERE hall.is_active = 1
+             GROUP BY hall.hall_id, hall.hall_name, hall.is_mystery_hall
+             ORDER BY hall.hall_name"
+        );
+        $halls = $result->fetch_all(MYSQLI_ASSOC);
+        $result->free();
+
+        return $halls;
+    }
+
+    public function getNextScreeningsByHall(): array
+    {
+        $result = $this->connection->query(
+            "SELECT screening.screening_id, screening.movie_id, screening.hall_id,
+                    screening.start_time, movie.movie_title
+             FROM screenings AS screening
+             INNER JOIN MOVIES AS movie
+                ON movie.movie_id = screening.movie_id
+               AND movie.movie_is_available = 1
+             INNER JOIN halls AS hall
+                ON hall.hall_id = screening.hall_id
+               AND hall.is_active = 1
+             WHERE screening.status = 'scheduled'
+               AND screening.start_time >= CURRENT_TIMESTAMP
+               AND screening.start_time < CURRENT_DATE + INTERVAL 8 DAY
+               AND (
+                    SELECT COUNT(*)
+                    FROM screenings AS earlier
+                    INNER JOIN MOVIES AS earlier_movie
+                        ON earlier_movie.movie_id = earlier.movie_id
+                       AND earlier_movie.movie_is_available = 1
+                    WHERE earlier.hall_id = screening.hall_id
+                      AND earlier.status = 'scheduled'
+                      AND earlier.start_time >= CURRENT_TIMESTAMP
+                      AND earlier.start_time < CURRENT_DATE + INTERVAL 8 DAY
+                      AND (
+                            earlier.start_time < screening.start_time
+                            OR (
+                                earlier.start_time = screening.start_time
+                                AND earlier.screening_id < screening.screening_id
+                            )
+                      )
+               ) < 3
+             ORDER BY screening.hall_id, screening.start_time, screening.screening_id"
+        );
+        $screeningsByHall = [];
+        while ($screening = $result->fetch_assoc()) {
+            $screeningsByHall[(int) $screening["hall_id"]][] = $screening;
+        }
+        $result->free();
+
+        return $screeningsByHall;
+    }
+
     public function saveSiteContent(array $settings, array $openingHours): void
     {
         $this->connection->begin_transaction();
