@@ -270,7 +270,7 @@ if (!isset($_SESSION["checkout_csrf_token"]) || !is_string($_SESSION["checkout_c
                     <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#929292]" aria-label="Seat legend">
                         <span class="inline-flex items-center gap-2"><i class="size-3 rounded bg-[#303030]"></i> Available</span>
                         <span class="inline-flex items-center gap-2"><i class="size-3 rounded bg-accent"></i> Selected</span>
-                        <span class="inline-flex items-center gap-2"><i class="size-3 rounded bg-[#252525]"></i> Occupied</span>
+                        <span class="inline-flex items-center gap-2"><i class="size-3 rounded border border-[#666] bg-[#141414]"></i> Occupied</span>
                     </div>
                 </div>
 
@@ -291,7 +291,7 @@ if (!isset($_SESSION["checkout_csrf_token"]) || !is_string($_SESSION["checkout_c
                                         $seatLabel = (string) $seat["row_number"] . (int) $seat["seat_number"];
                                         ?>
                                         <button
-                                            class="aspect-square min-w-0 rounded-[4px] border border-transparent bg-[#303030] text-[9px] text-[#cfcfcf] transition hover:-translate-y-0.5 hover:bg-[#4a4a4a] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:hover:translate-y-0 sm:rounded-md sm:text-xs<?= $isOccupied ? " bg-[#252525] text-[#777] hover:bg-[#252525]" : " cursor-pointer" ?>"
+                                            class="aspect-square min-w-0 rounded-[4px] border border-transparent text-[9px] transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-red-400 disabled:cursor-not-allowed disabled:hover:translate-y-0 sm:rounded-md sm:text-xs<?= $isOccupied ? " cursor-not-allowed border-[#666] bg-[#141414] text-[#999] line-through" : " cursor-pointer bg-[#303030] text-[#cfcfcf] hover:-translate-y-0.5 hover:bg-[#4a4a4a]" ?>"
                                             type="button"
                                             data-seat
                                             data-seat-id="<?= (int) $seat["seat_id"] ?>"
