@@ -17,6 +17,7 @@ const ticketTotalOutput = document.getElementById("booking-total-price");
 const seatCountOutput = document.getElementById("booking-seat-count");
 const checkoutButton = document.getElementById("booking-checkout-button");
 const checkoutStatus = document.getElementById("booking-checkout-status");
+const checkoutSelectionForm = document.getElementById("checkout-selection-form");
 
 const updateBookingSummary = () => {
     const totalTickets = ticketRows.reduce((total, row) => {
@@ -136,8 +137,19 @@ for (const seat of availableSeats) {
 
 if (checkoutButton && checkoutStatus) {
     checkoutButton.addEventListener("click", () => {
-        checkoutStatus.textContent =
-            "Your selection is ready. The checkout and booking confirmation step is not connected yet.";
+        if (!checkoutSelectionForm) {
+            checkoutStatus.textContent = "Checkout is unavailable. Please try again later.";
+            return;
+        }
+
+        const ticketQuantities = Object.fromEntries(
+            ticketRows
+                .map((row) => [row.dataset.ticketId, Number(row.querySelector("[data-quantity]").textContent)])
+                .filter(([, quantity]) => quantity > 0)
+        );
+        document.getElementById("checkout-ticket-quantities").value = JSON.stringify(ticketQuantities);
+        document.getElementById("checkout-seat-ids").value = JSON.stringify(Array.from(selectedSeats));
+        checkoutSelectionForm.submit();
     });
 }
 
