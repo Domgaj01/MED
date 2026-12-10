@@ -9,9 +9,9 @@ class BookingOverviewManager
         $this->connection = $connection;
     }
 
-    public function getLatest(): array
+    public function getLatest(string $search): array
     {
-        $result = $this->connection->query(
+        $statement = $this->connection->prepare(
             "SELECT
                 booking.booking_id,
                 COALESCE(customer.username, booking.guest_name, 'Guest') AS customer_name,
@@ -47,6 +47,11 @@ class BookingOverviewManager
                AND seat.hall_id = booked_seat.hall_id
             LEFT JOIN ticket_types AS ticket_type
                 ON ticket_type.ticket_type_id = booked_seat.ticket_type_id
+            WHERE customer.username LIKE ?
+               OR booking.guest_name LIKE ?
+               OR booking.guest_email LIKE ?
+               OR movie.movie_title LIKE ?
+               OR hall.hall_name LIKE ?
             GROUP BY
                 booking.booking_id,
                 customer.username,
@@ -64,6 +69,20 @@ class BookingOverviewManager
             LIMIT 100"
         );
 
-        return $result->fetch_all(MYSQLI_ASSOC);
+        $searchPattern = "%" . $search . "%";
+        $statement->bind_param(
+            "sssss",
+            $searchPattern,
+            $searchPattern,
+            $searchPattern,
+            $searchPattern,
+            $searchPattern
+        );
+        $statement->execute();
+        $result = $statement->get_result();
+        $bookings = $result->fetch_all(MYSQLI_ASSOC);
+        $statement->close();
+
+        return $bookings;
     }
 }
