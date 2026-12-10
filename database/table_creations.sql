@@ -114,9 +114,13 @@ CREATE TABLE bookings (
     booking_status VARCHAR(20) NOT NULL DEFAULT 'pending',
     booking_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_amount DECIMAL(8,2) NOT NULL,
+    guest_name VARCHAR(100) NULL,
+    guest_email VARCHAR(254) NULL,
+    stripe_checkout_session_id VARCHAR(255) NULL,
     confirmed_at DATETIME NULL,
     cancelled_at DATETIME NULL,
     UNIQUE KEY uq_bookings_id_screening (booking_id, screening_id),
+    UNIQUE KEY uq_bookings_stripe_checkout_session (stripe_checkout_session_id),
     INDEX idx_bookings_customer_date (customer_id, booking_date),
     INDEX idx_bookings_screening_status (screening_id, booking_status),
     CONSTRAINT fk_bookings_customer
