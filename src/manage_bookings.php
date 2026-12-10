@@ -4,9 +4,10 @@ require_once __DIR__ . "/parts/db.php";
 require_once __DIR__ . "/classes/AdminPageController.php";
 require_once __DIR__ . "/classes/BookingsAdminController.php";
 
-$page = new BookingsAdminController($conn);
+$page = new BookingsAdminController($conn, $_GET);
 $error = $page->error;
 $bookings = $page->bookings;
+$search = $page->search;
 ?>
 <?php include __DIR__ . "/header.php"; ?>
 
@@ -20,10 +21,31 @@ $bookings = $page->bookings;
         </p>
     <?php endif; ?>
 
+    <form action="manage_bookings.php" method="get" class="mt-8 flex flex-wrap items-end gap-3">
+        <label class="min-w-[min(100%,20rem)] flex-1 text-sm font-medium" for="booking-search">
+            Search by name, email, movie, or hall
+            <input
+                class="mt-2 h-12 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-3 text-background"
+                id="booking-search"
+                name="search"
+                type="search"
+                maxlength="100"
+                value="<?= AdminPageController::escape($search) ?>"
+                placeholder="Enter a name, email, movie, or hall"
+            >
+        </label>
+        <button class="h-12 rounded-lg bg-accent px-5 text-sm font-bold text-white transition-colors hover:bg-accent-dark" type="submit">Search</button>
+        <?php if ($search !== ""): ?>
+            <a class="inline-flex h-12 items-center rounded-lg border border-white/15 px-5 text-sm font-semibold text-white/75 transition-colors hover:bg-white/5 hover:text-white" href="manage_bookings.php">Clear</a>
+        <?php endif; ?>
+    </form>
+
     <section class="mt-8" aria-labelledby="bookings-list-title">
-        <h2 class="text-xl font-bold" id="bookings-list-title">Recent bookings</h2>
+        <h2 class="text-xl font-bold" id="bookings-list-title"><?= $search === "" ? "Recent bookings" : "Matching bookings" ?></h2>
         <?php if ($error === "" && $bookings === []): ?>
-            <p class="mt-4 rounded-xl border border-white/10 p-5 text-sm text-white/60">No bookings are in the database yet.</p>
+            <p class="mt-4 rounded-xl border border-white/10 p-5 text-sm text-white/60">
+                <?= $search === "" ? "No bookings are in the database yet." : "No bookings match your search." ?>
+            </p>
         <?php elseif ($bookings !== []): ?>
             <div class="mt-4 overflow-x-auto rounded-xl border border-white/10">
                 <table class="w-full min-w-[1100px] text-left text-sm">
@@ -81,7 +103,9 @@ $bookings = $page->bookings;
                     </tbody>
                 </table>
             </div>
-            <p class="mt-3 text-xs text-white/50">Showing the latest 100 bookings.</p>
+            <p class="mt-3 text-xs text-white/50">
+                Showing up to 100 <?= $search === "" ? "recent bookings." : "matching bookings." ?>
+            </p>
         <?php endif; ?>
     </section>
 </main>

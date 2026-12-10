@@ -9,9 +9,9 @@ class BookingOverviewManager
         $this->connection = $connection;
     }
 
-    public function getLatest(): array
+    public function getLatest(string $search): array
     {
-        $result = $this->connection->query(
+        $statement = $this->connection->prepare(
             "SELECT
                 booking_id,
                 COALESCE(customer_name, 'Guest') AS customer_name,
@@ -27,12 +27,26 @@ class BookingOverviewManager
                 total_amount,
                 booking_date
             FROM v_booking_summary
+            WHERE COALESCE(customer_name, 'Guest') LIKE ?
+               OR guest_email LIKE ?
+               OR movie_title LIKE ?
+               OR hall_name LIKE ?
             ORDER BY booking_date DESC, booking_id DESC
             LIMIT 100"
         );
 
+        $searchPattern = "%" . $search . "%";
+        $statement->bind_param(
+            "ssss",
+            $searchPattern,
+            $searchPattern,
+            $searchPattern,
+            $searchPattern
+        );
+        $statement->execute();
+        $result = $statement->get_result();
         $bookings = $result->fetch_all(MYSQLI_ASSOC);
-        $result->free();
+        $statement->close();
 
         return $bookings;
     }
