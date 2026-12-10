@@ -11,6 +11,7 @@
 @source "../create_user.php";
 @source "../manage_movies.php";
 @source "../book-tickets.php";
+@source "../checkout.php";
 @source "../js/book-tickets.js";
 
 .hero {

@@ -116,6 +116,10 @@ foreach ($seats as $seat) {
 $seatColumnCount = $seatsByRow === []
     ? 0
     : max(array_map("count", $seatsByRow));
+
+if (!isset($_SESSION["checkout_csrf_token"]) || !is_string($_SESSION["checkout_csrf_token"])) {
+    $_SESSION["checkout_csrf_token"] = bin2hex(random_bytes(32));
+}
 ?>
 <?php include __DIR__ . "/header.php"; ?>
 
@@ -311,6 +315,15 @@ $seatColumnCount = $seatsByRow === []
                 <button class="min-h-14 rounded-xl bg-accent px-7 text-sm font-extrabold text-white shadow-lg shadow-red-950/30 transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-64" id="booking-checkout-button" type="button" disabled>
                     Continue to checkout
                 </button>
+                <form class="hidden" id="checkout-selection-form" action="checkout.php" method="post">
+                    <input type="hidden" name="csrf_token" value="<?= $escape($_SESSION["checkout_csrf_token"]) ?>">
+                    <input type="hidden" name="movie_id" value="<?= $movieId ?? "" ?>">
+                    <input type="hidden" name="date" value="<?= $escape($selectedDate) ?>">
+                    <input type="hidden" name="screening_id" value="<?= $selectedScreeningId ?? "" ?>">
+                    <input type="hidden" name="ticket_quantities" id="checkout-ticket-quantities">
+                    <input type="hidden" name="seat_ids" id="checkout-seat-ids">
+                    <input type="hidden" name="action" value="select">
+                </form>
             </div>
         </section>
     </div>
