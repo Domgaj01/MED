@@ -134,6 +134,7 @@ if (logged_in()) {
                     "manage_movies.php" => "Movies",
                     "manage_genres.php" => "Genres",
                     "manage_screenings.php" => "Screenings",
+                    "manage_bookings.php" => "Bookings",
                     "manage_foods.php" => "Food & drinks",
                     "manage_site.php" => "Website content",
                     "manage_news.php" => "News",
