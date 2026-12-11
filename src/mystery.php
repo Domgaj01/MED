@@ -9,8 +9,6 @@ require_once __DIR__ . "/classes/MysteryGenreManager.php";
 require_once __DIR__ . "/classes/MysteryMovieManager.php";
 require_once __DIR__ . "/classes/MysteryCinemaController.php";
 
-confirm_logged_in();
-
 $page = new MysteryCinemaController(
     $conn,
     $_GET,
