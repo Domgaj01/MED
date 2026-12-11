@@ -12,6 +12,11 @@ $booking = null;
 $seats = [];
 $pageError = "";
 
+// Set in checkout.php when the payment was started from Mystery Cinema.
+$isMystery = is_array($checkoutContext)
+    && ($checkoutContext["is_mystery"] ?? false) === true;
+$backToScreeningsUrl = $isMystery ? "mystery.php" : "book-tickets.php";
+
 if (
     !is_array($checkoutContext)
     || !is_string($checkoutContext["session_id"] ?? null)
@@ -54,6 +59,25 @@ if (
         $pageError = "We couldn't find the booking for this checkout session.";
     }
 }
+
+// After a confirmed mystery booking, reset the whole Mystery Cinema flow
+// so the customer has to pick genres, films and create a new match again.
+// (The Stripe session data is kept, so refreshing this page still works.)
+if ($booking && $isMystery && $booking["booking_status"] === "confirmed") {
+    unset(
+        $_SESSION["mystery_genre_ids"],
+        $_SESSION["mystery_genre_names"],
+        $_SESSION["mystery_movie_ids"],
+        $_SESSION["mystery_match_movie_id"]
+    );
+}
+
+// Mystery bookings never show the real title.
+if ($booking) {
+    $displayMovieTitle = $isMystery
+        ? "Mystery Movie"
+        : (string) $booking["movie_title"];
+}
 ?>
 <?php include __DIR__ . "/header.php"; ?>
 
@@ -63,7 +87,7 @@ if (
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-red-200">Checkout</p>
             <h1 class="mt-3 text-2xl font-extrabold">We couldn't verify this payment</h1>
             <p class="mt-3 text-sm leading-6 text-red-100/80"><?= $escape($pageError) ?></p>
-            <a class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white" href="book-tickets.php">Back to screenings</a>
+            <a class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white" href="<?= $escape($backToScreeningsUrl) ?>"><?= $isMystery ? "Back to Mystery Cinema" : "Back to screenings" ?></a>
         </section>
     <?php elseif ($booking["booking_status"] === "confirmed"): ?>
         <section class="rounded-2xl border border-emerald-400/20 bg-[#191919] p-6 sm:p-8">
@@ -75,7 +99,19 @@ if (
                 Your booking is confirmed. Your booking number is <strong class="text-white">#<?= (int) $booking["booking_id"] ?></strong>.
             </p>
             <div class="mt-7 rounded-xl border border-white/10 bg-white/[0.03] p-5">
-                <h2 class="text-lg font-bold"><?= $escape((string) $booking["movie_title"]) ?></h2>
+                <?php if ($isMystery): ?>
+                    <div class="flex items-center gap-4">
+                        <div class="flex aspect-[2/3] w-14 shrink-0 items-center justify-center rounded-lg border border-[#292929] bg-[#222]">
+                            <span class="text-2xl font-bold text-red-800" aria-hidden="true">?</span>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold"><?= $escape($displayMovieTitle) ?></h2>
+                            <p class="mt-1 text-sm text-[#aaa]">Revealed at screening</p>
+                        </div>
+                    </div>
+                <?php else: ?>
+                    <h2 class="text-lg font-bold"><?= $escape($displayMovieTitle) ?></h2>
+                <?php endif; ?>
                 <p class="mt-2 text-sm text-[#aaa]">
                     <?= $escape(date("l, j F Y · H:i", strtotime($booking["start_time"]))) ?>
                     <span class="px-1 text-white/30">·</span>
@@ -106,7 +142,7 @@ if (
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#ef5552]">Payment not completed</p>
             <h1 class="mt-3 text-2xl font-extrabold">This booking was not confirmed.</h1>
             <p class="mt-3 text-sm leading-6 text-[#aaa]">No tickets were issued. You can return to the screenings and try again.</p>
-            <a class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white" href="book-tickets.php">Back to screenings</a>
+            <a class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white" href="<?= $escape($backToScreeningsUrl) ?>"><?= $isMystery ? "Back to Mystery Cinema" : "Back to screenings" ?></a>
         </section>
     <?php endif; ?>
 </main>

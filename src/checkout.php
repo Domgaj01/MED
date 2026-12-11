@@ -102,7 +102,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
         unset($_SESSION["checkout_selection"], $_SESSION["checkout_customer"]);
     }
 
-    $movieId = $positiveInteger($_POST["movie_id"] ?? null);
+    // Mystery booking: the film is taken from the server session,
+    // never from the browser.
+    $isMysterySelection = ($_POST["mystery"] ?? "") === "1";
+    $movieId = $isMysterySelection
+        ? $positiveInteger($_SESSION["mystery_match_movie_id"] ?? null)
+        : $positiveInteger($_POST["movie_id"] ?? null);
     $screeningId = $positiveInteger($_POST["screening_id"] ?? null);
     $date = $_POST["date"] ?? null;
     $ticketQuantities = $decodeJsonArray($_POST["ticket_quantities"] ?? null);
@@ -152,7 +157,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
 
         if ($pageError === "") {
             try {
-                $screening = $schedule->findScreening($screeningId, $movieId, $date);
+                $screening = $schedule->findScreening($screeningId, $movieId, $date, $isMysterySelection);
                 if ($screening === null) {
                     $pageError = "That showtime is no longer available. Return to seat selection.";
                 } else {
@@ -190,6 +195,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
                         "screening_id" => $screeningId,
                         "ticket_quantities" => $normalizedQuantities,
                         "seat_ids" => $normalizedSeatIds,
+                        "is_mystery" => $isMysterySelection,
                     ];
                     redirect_to("checkout.php");
                 }
@@ -204,6 +210,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
 $selection = $_SESSION["checkout_selection"] ?? null;
 $savedCustomer = $_SESSION["checkout_customer"] ?? null;
 $paymentContext = $_SESSION["stripe_checkout"] ?? null;
+
+// Is this checkout for a mystery movie? (used to hide the film everywhere)
+$isMystery = ($_POST["mystery"] ?? "") === "1"
+    || (is_array($selection) && ($selection["is_mystery"] ?? false) === true);
+$returnToSeatsUrl = $isMystery ? "mystery-book-tickets.php" : "book-tickets.php";
+
 $activePaymentSeatLookup = [];
 if (
     is_array($selection)
@@ -252,7 +264,7 @@ if (is_array($selection)) {
         $pageError = "Your checkout selection is invalid. Return to seat selection and try again.";
     } else {
         try {
-            $screening = $schedule->findScreening($screeningId, $movieId, $date);
+            $screening = $schedule->findScreening($screeningId, $movieId, $date, $isMystery);
             if ($screening === null) {
                 $pageError = "That showtime is no longer available. Return to seat selection.";
             } else {
@@ -322,7 +334,11 @@ if (is_array($selection)) {
 
                 if ($pageError === "") {
                     $order = [
-                        "movie_title" => (string) $screening["movie_title"],
+                        // For mystery bookings the real title never leaves the server.
+                        "movie_title" => $isMystery
+                            ? "Mystery Movie"
+                            : (string) $screening["movie_title"],
+                        "is_mystery" => $isMystery,
                         "hall_name" => (string) $screening["hall_name"],
                         "start_time" => (string) $screening["start_time"],
                         "line_items" => $lineItems,
@@ -474,6 +490,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
                     "session_id" => $stripeSession["id"],
                     "url" => $stripeSession["url"],
                     "selection_fingerprint" => $selectionFingerprint,
+                    "is_mystery" => $isMystery,
                 ];
                 redirect_to($stripeSession["url"]);
             } catch (BookingSeatUnavailableException $exception) {
@@ -545,15 +562,18 @@ if (
             <section class="rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="order-summary-title">
                 <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Your movie</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]"><?= $order["is_mystery"] ? "Your mystery movie" : "Your movie" ?></p>
                         <h2 class="mt-2 text-2xl font-bold" id="order-summary-title"><?= $escape($order["movie_title"]) ?></h2>
+                        <?php if ($order["is_mystery"]): ?>
+                            <p class="mt-1 text-sm text-[#aaa]">Revealed at screening</p>
+                        <?php endif; ?>
                         <p class="mt-2 text-sm text-[#aaa]">
                             <?= $escape(date("l, j F Y · H:i", strtotime($order["start_time"]))) ?>
                             <span class="px-1 text-white/30">·</span>
                             <?= $escape($order["hall_name"]) ?>
                         </p>
                     </div>
-                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#b90504]/15 text-lg text-[#ff7774]" aria-hidden="true">▶</span>
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#b90504]/15 text-lg text-[#ff7774]" aria-hidden="true"><?= $order["is_mystery"] ? "?" : "▶" ?></span>
                 </div>
 
                 <div class="border-b border-white/10 py-5">
@@ -638,7 +658,7 @@ if (
             </div>
         </div>
     <?php else: ?>
-        <a class="inline-flex min-h-12 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white transition hover:bg-accent-dark" href="book-tickets.php">Return to seat selection</a>
+        <a class="inline-flex min-h-12 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white transition hover:bg-accent-dark" href="<?= $escape($returnToSeatsUrl) ?>">Return to seat selection</a>
     <?php endif; ?>
 </main>
 

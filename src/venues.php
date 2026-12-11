@@ -42,9 +42,10 @@ include __DIR__ . "/header.php";
             <?php else: ?>
                 <ul class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     <?php foreach ($halls as $hall): ?>
+                        <?php $isMysteryHall = (int) $hall["is_mystery_hall"] === 1; ?>
                         <li class="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
                             <p class="text-xs font-bold uppercase tracking-[0.14em] text-accent">
-                                <?= (int) $hall["is_mystery_hall"] === 1 ? "Mystery Cinema hall" : "Screening hall" ?>
+                                <?= $isMysteryHall ? "Mystery Cinema hall" : "Screening hall" ?>
                             </p>
                             <h3 class="mt-3 text-xl font-bold">
                                 <?= AdminPageController::escape($hall["hall_name"]) ?>
@@ -63,21 +64,32 @@ include __DIR__ . "/header.php";
                                         <?php foreach ($hallScreenings as $screening): ?>
                                             <?php
                                             $screeningTimestamp = strtotime($screening["start_time"]);
-                                            $bookingUrl = "book-tickets.php?" . http_build_query([
-                                                "movie_id" => (int) $screening["movie_id"],
-                                                "date" => date("Y-m-d", $screeningTimestamp),
-                                                "screening_id" => (int) $screening["screening_id"],
-                                            ]);
                                             $screeningDate = date("D, j M", $screeningTimestamp);
                                             $screeningTime = date("H:i", $screeningTimestamp);
+
+                                            if ($isMysteryHall) {
+                                                // Mystery hall: never reveal the film.
+                                                // The customer has to create a mystery match first.
+                                                $bookingUrl = "mystery.php";
+                                                $displayTitle = "Mystery Movie";
+                                                $ariaLabel = "Book a mystery movie on " . $screeningDate . " at " . $screeningTime;
+                                            } else {
+                                                $bookingUrl = "book-tickets.php?" . http_build_query([
+                                                    "movie_id" => (int) $screening["movie_id"],
+                                                    "date" => date("Y-m-d", $screeningTimestamp),
+                                                    "screening_id" => (int) $screening["screening_id"],
+                                                ]);
+                                                $displayTitle = (string) $screening["movie_title"];
+                                                $ariaLabel = "Book " . $displayTitle . " on " . $screeningDate . " at " . $screeningTime;
+                                            }
                                             ?>
                                             <li>
                                                 <a
                                                     class="block rounded-lg border border-white/10 px-4 py-3 transition-colors hover:border-accent/60 hover:bg-white/[0.04]"
                                                     href="<?= AdminPageController::escape($bookingUrl) ?>"
-                                                    aria-label="Book <?= AdminPageController::escape($screening["movie_title"]) ?> on <?= AdminPageController::escape($screeningDate) ?> at <?= AdminPageController::escape($screeningTime) ?>"
+                                                    aria-label="<?= AdminPageController::escape($ariaLabel) ?>"
                                                 >
-                                                    <span class="block font-semibold"><?= AdminPageController::escape($screening["movie_title"]) ?></span>
+                                                    <span class="block font-semibold"><?= AdminPageController::escape($displayTitle) ?></span>
                                                     <span class="mt-1 block text-sm text-white/60"><?= AdminPageController::escape($screeningDate) ?> · <?= AdminPageController::escape($screeningTime) ?></span>
                                                 </a>
                                             </li>

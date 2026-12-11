@@ -25,11 +25,16 @@ class BookingScheduleManager
         return $movies;
     }
 
-    public function getScreenings(int $movieId, string $date): array
+    /**
+     * $mysteryHall = false -> only regular halls (normal booking)
+     * $mysteryHall = true  -> only mystery halls (Mystery Cinema booking)
+     */
+    public function getScreenings(int $movieId, string $date, bool $mysteryHall = false): array
     {
         // only screenings that are scheduled for the selected movie and date, and still have seats available
         $startOfDay = $date . " 00:00:00";
         $endOfDay = (new DateTimeImmutable($date))->modify("+1 day")->format("Y-m-d H:i:s");
+        $mysteryFlag = $mysteryHall ? 1 : 0;
         $statement = $this->connection->prepare(
             "SELECT s.screening_id, s.movie_id, s.hall_id, s.start_time, s.end_time,
                     s.screening_type, h.hall_name,
@@ -64,12 +69,13 @@ class BookingScheduleManager
              WHERE s.movie_id = ?
                AND s.status = 'scheduled'
                AND h.is_active = 1
+               AND h.is_mystery_hall = ?
                AND s.start_time >= ?
                AND s.start_time < ?
                AND s.start_time >= CURRENT_TIMESTAMP
              ORDER BY s.start_time"
         );
-        $statement->bind_param("iss", $movieId, $startOfDay, $endOfDay);
+        $statement->bind_param("iiss", $movieId, $mysteryFlag, $startOfDay, $endOfDay);
         $statement->execute();
         $result = $statement->get_result();
         $screenings = $result->fetch_all(MYSQLI_ASSOC);
@@ -78,13 +84,18 @@ class BookingScheduleManager
         return $screenings;
     }
 
-    public function getScreeningCounts(int $movieId, string $startDate, string $endDate): array
-    {
+    public function getScreeningCounts(
+        int $movieId,
+        string $startDate,
+        string $endDate,
+        bool $mysteryHall = false
+    ): array {
         // count future scheduled screenings for each date in the requested range
         $startOfRange = $startDate . " 00:00:00";
         $endOfRange = (new DateTimeImmutable($endDate))
             ->modify("+1 day")
             ->format("Y-m-d H:i:s");
+        $mysteryFlag = $mysteryHall ? 1 : 0;
         $statement = $this->connection->prepare(
             "SELECT DATE(s.start_time) AS screening_date, COUNT(*) AS screening_count
              FROM screenings AS s
@@ -92,12 +103,13 @@ class BookingScheduleManager
              WHERE s.movie_id = ?
                AND s.status = 'scheduled'
                AND h.is_active = 1
+               AND h.is_mystery_hall = ?
                AND s.start_time >= ?
                AND s.start_time < ?
                AND s.start_time >= CURRENT_TIMESTAMP
              GROUP BY DATE(s.start_time)"
         );
-        $statement->bind_param("iss", $movieId, $startOfRange, $endOfRange);
+        $statement->bind_param("iiss", $movieId, $mysteryFlag, $startOfRange, $endOfRange);
         $statement->execute();
         $result = $statement->get_result();
         $counts = [];
@@ -109,11 +121,16 @@ class BookingScheduleManager
         return $counts;
     }
 
-    public function findScreening(int $screeningId, int $movieId, string $date): ?array
-    {
+    public function findScreening(
+        int $screeningId,
+        int $movieId,
+        string $date,
+        bool $mysteryHall = false
+    ): ?array {
         // find a specific screening by ID, movie, and date, ensuring it is still scheduled and has not started yet
         $startOfDay = $date . " 00:00:00";
         $endOfDay = (new DateTimeImmutable($date))->modify("+1 day")->format("Y-m-d H:i:s");
+        $mysteryFlag = $mysteryHall ? 1 : 0;
         $statement = $this->connection->prepare(
             "SELECT s.screening_id, s.movie_id, s.hall_id, s.start_time, s.end_time,
                     s.screening_type, h.hall_name, m.movie_title
@@ -124,12 +141,13 @@ class BookingScheduleManager
                AND s.movie_id = ?
                AND s.status = 'scheduled'
                AND h.is_active = 1
+               AND h.is_mystery_hall = ?
                AND s.start_time >= ?
                AND s.start_time < ?
                AND s.start_time >= CURRENT_TIMESTAMP
              LIMIT 1"
         );
-        $statement->bind_param("iiss", $screeningId, $movieId, $startOfDay, $endOfDay);
+        $statement->bind_param("iiiss", $screeningId, $movieId, $mysteryFlag, $startOfDay, $endOfDay);
         $statement->execute();
         $screening = $statement->get_result()->fetch_assoc() ?: null;
         $statement->close();

@@ -6,6 +6,7 @@ require_once __DIR__ . "/MysteryMovieManager.php";
 
 class MysteryCinemaController extends AdminPageController
 {
+    private mysqli $db;
     private MysteryGenreManager $genreManager;
     private MysteryMovieManager $movieManager;
 
@@ -28,6 +29,7 @@ class MysteryCinemaController extends AdminPageController
             $requestMethod
         );
 
+        $this->db = $connection;
         $this->genreManager = new MysteryGenreManager($connection);
         $this->movieManager = new MysteryMovieManager($connection);
 
@@ -196,8 +198,42 @@ class MysteryCinemaController extends AdminPageController
     }
 
     /**
+     * IDs of movies that have at least one upcoming bookable screening
+     * in a mystery hall (same time window as the booking page: today + 7 days).
+     */
+    private function getMovieIdsWithMysteryScreenings(): array
+    {
+        $result = $this->db->query(
+            "SELECT DISTINCT screening.movie_id
+             FROM screenings AS screening
+             INNER JOIN halls AS hall
+                ON hall.hall_id = screening.hall_id
+               AND hall.is_active = 1
+               AND hall.is_mystery_hall = 1
+             INNER JOIN MOVIES AS movie
+                ON movie.movie_id = screening.movie_id
+               AND movie.movie_is_available = 1
+             WHERE screening.status = 'scheduled'
+               AND screening.start_time >= CURRENT_TIMESTAMP
+               AND screening.start_time < CURRENT_DATE + INTERVAL 8 DAY"
+        );
+
+        $movieIds = [];
+
+        while ($row = $result->fetch_assoc()) {
+            $movieIds[] = (int) $row["movie_id"];
+        }
+
+        $result->free();
+
+        return $movieIds;
+    }
+
+    /**
      * Creates a mystery match from available movies,
-     * excluding the user's three favourite movies.
+     * excluding the user's three favourite movies and
+     * only choosing movies that can actually be booked
+     * as a mystery screening.
      */
     private function handleCreateMatch(array $post): void
     {
@@ -214,12 +250,17 @@ class MysteryCinemaController extends AdminPageController
             return;
         }
 
+        $movieIdsWithScreenings = $this->getMovieIdsWithMysteryScreenings();
+
         $candidateMovies = [];
 
         foreach ($this->movies as $movie) {
             $movieId = (int) $movie["movie_id"];
 
-            if (!in_array($movieId, $this->selectedMovieIds, true)) {
+            if (
+                !in_array($movieId, $this->selectedMovieIds, true)
+                && in_array($movieId, $movieIdsWithScreenings, true)
+            ) {
                 $candidateMovies[] = $movie;
             }
         }

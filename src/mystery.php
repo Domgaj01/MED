@@ -27,6 +27,9 @@ $csrfToken = $page->csrfToken;
 $selectedGenreNames = $_SESSION["mystery_genre_names"] ?? [];
 $matchedMovie = $page->getMatchedMovie();
 
+// Film zostáva len na serveri: controller ho ukladá do
+// $_SESSION["mystery_match_movie_id"]. Do HTML sa nikdy nevypisuje.
+
 // Prepare the three selected movies for Step 3.
 $selectedMovieIdInts = array_map("intval", $selectedMovieIds);
 
@@ -502,29 +505,71 @@ if (
             </div>
 
 
-            <!-- MYSTERY MATCH RESULT -->
+            <!-- MYSTERY MATCH RESULT (film sa nezobrazuje) -->
 
             <?php if ($matchedMovie !== null): ?>
 
-                <div class="mx-auto mt-10 max-w-sm text-center">
+                <?php
+                $genreText = !empty($selectedGenreNames)
+                    ? implode(" and ", $selectedGenreNames)
+                    : "film";
+                ?>
 
-                    <h2 class="mb-5 text-2xl font-bold text-red-500">
-                        Your Mystery Match!
+                <div class="mx-auto mt-16 max-w-3xl text-center">
+
+                    <h2 class="text-4xl font-extrabold uppercase md:text-5xl">
+                        Your mystery movie
+                        <span class="block text-red-700">is waiting.</span>
                     </h2>
 
-                    <?php if (!empty($matchedMovie["movie_poster_url"])): ?>
+                    <p class="mt-6 text-xl">
+                        The film has been chosen.
+                    </p>
 
-                        <img
-                            src="<?= AdminPageController::escape($matchedMovie["movie_poster_url"]) ?>"
-                            alt="<?= AdminPageController::escape($matchedMovie["movie_title"]) ?>"
-                            class="mx-auto w-full rounded-2xl"
+                    <p class="mx-auto mt-3 max-w-xl text-white/50">
+                        We know exactly what you're seeing — and we're not telling.
+                        The mystery is part of the experience. You'll find out when the lights go down.
+                    </p>
+
+                    <div class="mx-auto mt-10 rounded-3xl border border-red-950 bg-[#1a1a1a] p-8">
+
+                        <div class="mx-auto flex aspect-[2/3] w-40 items-center justify-center rounded-2xl border border-[#292929] bg-[#222]">
+                            <span class="text-6xl font-bold text-red-800">?</span>
+                        </div>
+
+                        <h3 class="mt-6 text-2xl font-bold">
+                            Mystery Movie
+                        </h3>
+
+                        <p class="mt-2 text-white/50">
+                            Based on your love of <?= AdminPageController::escape($genreText) ?>
+                        </p>
+
+                        <div class="mt-5 flex flex-wrap justify-center gap-3">
+
+                            <span class="rounded-full border border-red-950 bg-red-950/30 px-5 py-2 text-red-700">
+                                Matched to your taste
+                            </span>
+
+                            <span class="rounded-full border border-[#292929] bg-[#222] px-5 py-2">
+                                Revealed at screening
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <div class="mt-10">
+
+                        <!-- Žiadne movie_id v URL. Film sa berie zo session na serveri. -->
+                        <a
+                            href="mystery-book-tickets.php"
+                            class="inline-block min-w-[300px] rounded-2xl bg-red-800 px-10 py-6 text-xl font-bold text-white shadow-lg shadow-red-950/50 transition hover:bg-red-700"
                         >
+                            Choose Seats
+                        </a>
 
-                    <?php endif; ?>
-
-                    <h3 class="mt-5 text-2xl font-bold">
-                        <?= AdminPageController::escape($matchedMovie["movie_title"]) ?>
-                    </h3>
+                    </div>
 
                 </div>
 
