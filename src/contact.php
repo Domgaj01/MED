@@ -15,7 +15,7 @@ if (!AdminCsrfToken::isValid($_POST["csrf_token"] ?? null)) {
     redirect_to("about.php#contact");
 }
 
-// Read and clean the submitted values.
+// Read and clean submitted values.
 $name = isset($_POST["name"]) && is_string($_POST["name"])
     ? trim($_POST["name"])
     : "";
@@ -39,7 +39,7 @@ $characterLength = function (string $value): int {
         : strlen($value);
 };
 
-// Validate all submitted information.
+// Validate submitted information.
 if (
     $name === "" ||
     $characterLength($name) > 100 ||
@@ -55,7 +55,7 @@ if (
     redirect_to("about.php#contact");
 }
 
-// Save the message using a prepared statement.
+// Save the message to the database first.
 try {
     $stmt = $conn->prepare(
         "INSERT INTO contact_messages (name, email, subject, message)
@@ -66,14 +66,84 @@ try {
     $stmt->execute();
     $stmt->close();
 
-    $_SESSION["contact_success"] = "Thank you! Your message has been sent successfully.";
+} catch (Throwable $exception) {
+    error_log("Contact form database error: " . $exception->getMessage());
+
+    $_SESSION["contact_error"] =
+        "Sorry, your message could not be saved. Please try again.";
+
+    redirect_to("about.php#contact");
+}
+
+// Send a confirmation email to the customer.
+try {
+    require_once __DIR__ . "/../vendor/autoload.php";
+
+    $mailConfig = require __DIR__ . "/parts/mail_config.local.php";
+
+    if (!is_array($mailConfig)) {
+        throw new RuntimeException("Invalid email configuration.");
+    }
+
+    $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+
+    $mail->isSMTP();
+    $mail->Host = $mailConfig["smtp_host"];
+    $mail->SMTPAuth = true;
+    $mail->Username = $mailConfig["smtp_username"];
+    $mail->Password = $mailConfig["smtp_password"];
+    $mail->SMTPSecure =
+        \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+    $mail->Port = (int) $mailConfig["smtp_port"];
+
+    $mail->CharSet = "UTF-8";
+
+    $mail->setFrom(
+        $mailConfig["from_email"],
+        $mailConfig["from_name"]
+    );
+
+    $mail->addAddress($email, $name);
+
+    $mail->isHTML(true);
+    $mail->Subject = "Thank you for contacting Mystery Cinema";
+
+    $safeName = htmlspecialchars(
+        $name,
+        ENT_QUOTES | ENT_SUBSTITUTE,
+        "UTF-8"
+    );
+
+    $mail->Body = "
+        <div style='font-family: Arial, sans-serif; line-height: 1.6;'>
+            <h2>Thank you for contacting Mystery Cinema!</h2>
+            <p>Hello {$safeName},</p>
+            <p>
+                Thank you for your message. We have received it
+                and our team will get back to you as soon as possible.
+            </p>
+            <p>Best regards,<br>Mystery Cinema Team</p>
+        </div>
+    ";
+
+    $mail->AltBody =
+        "Hello {$name},\n\n" .
+        "Thank you for contacting Mystery Cinema. " .
+        "We have received your message and our team will get back " .
+        "to you as soon as possible.\n\n" .
+        "Best regards,\nMystery Cinema Team";
+
+    $mail->send();
+
+    $_SESSION["contact_success"] =
+        "Thank you! Your message has been received. A confirmation email has been sent to you.";
 
 } catch (Throwable $exception) {
+    // The message is already saved, so do not report the submission as lost.
+    error_log("Contact confirmation email failed: " . $exception->getMessage());
 
-    // Keep technical database errors out of the public page.
-    error_log("Contact form submission failed: " . $exception->getMessage());
-
-    $_SESSION["contact_error"] = "Sorry, your message could not be sent. Please try again.";
+    $_SESSION["contact_success"] =
+        "Your message has been received, but we could not send a confirmation email.";
 }
 
 // Redirect to prevent duplicate submissions on refresh.

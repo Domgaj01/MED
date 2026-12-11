@@ -1,2 +1,9 @@
 /vendor/
 /.agents/
+# Local Composer files
+/composer.phar
+/composer-setup.php
+.DS_Store
+
+# Local email configuration
+/src/parts/mail_config.local.php
