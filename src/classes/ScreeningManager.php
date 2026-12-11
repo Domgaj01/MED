@@ -45,25 +45,23 @@ class ScreeningManager
     }
 
     public function getAll(): array
-    {
-        $result = $this->connection->query(
-            "SELECT screening.screening_id, screening.movie_id, screening.hall_id,
-                    screening.start_time, screening.end_time, screening.screening_type,
-                    screening.status, movie.movie_title, hall.hall_name,
-                    availability.total_seats, availability.seats_available
-             FROM screenings AS screening
-             LEFT JOIN MOVIES AS movie ON movie.movie_id = screening.movie_id
-             INNER JOIN halls AS hall ON hall.hall_id = screening.hall_id
-             LEFT JOIN v_screening_availability AS availability
-                ON availability.screening_id = screening.screening_id
-             ORDER BY screening.start_time DESC
-             LIMIT 100"
-        );
-        $screenings = $result->fetch_all(MYSQLI_ASSOC);
-        $result->free();
+{
+    $result = $this->connection->query(
+        "SELECT screening.screening_id, screening.movie_id, screening.hall_id,
+                screening.start_time, screening.end_time, screening.screening_type,
+                screening.status, movie.movie_title, hall.hall_name,
+                NULL AS total_seats, NULL AS seats_available
+         FROM screenings AS screening
+         LEFT JOIN MOVIES AS movie ON movie.movie_id = screening.movie_id
+         INNER JOIN halls AS hall ON hall.hall_id = screening.hall_id
+         ORDER BY screening.start_time DESC
+         LIMIT 100"
+    );
+    $screenings = $result->fetch_all(MYSQLI_ASSOC);
+    $result->free();
 
-        return $screenings;
-    }
+    return $screenings;
+}
 
     public function findById(int $screeningId): ?array
     {
@@ -191,6 +189,22 @@ class ScreeningManager
                     "DELETE FROM screening_ticket_prices WHERE screening_id = ?"
                 );
                 $statement->bind_param("i", $screeningId);
+                $statement->execute();
+                $statement->close();
+            }
+
+            // Only one daily premiere per day: when this screening is marked
+            // as a premiere, every other premiere on the same day goes back
+            // to "regular".
+            if ($screening["screening_type"] === "premiere") {
+                $statement = $this->connection->prepare(
+                    "UPDATE screenings
+                     SET screening_type = 'regular'
+                     WHERE DATE(start_time) = DATE(?)
+                       AND screening_id <> ?
+                       AND screening_type = 'premiere'"
+                );
+                $statement->bind_param("si", $screening["start_time"], $screeningId);
                 $statement->execute();
                 $statement->close();
             }
