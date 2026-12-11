@@ -51,13 +51,20 @@ if (empty($selectedGenreIds)) {
     $step = 3;
 }
 
-// Allow the user to return to Step 2 using Edit Picks.
-if (
-    ($_GET["step"] ?? "") === "2"
-    && !empty($selectedGenreIds)
-) {
+// Allow the user to go back using ?step=1 or ?step=2.
+$requestedStep = $_GET["step"] ?? "";
+
+if ($requestedStep === "1") {
+    $step = 1;
+} elseif ($requestedStep === "2" && !empty($selectedGenreIds)) {
     $step = 2;
 }
+
+// Which progress steps can be clicked.
+$canGoToStep1 = true;
+$canGoToStep2 = !empty($selectedGenreIds);
+
+$backButtonClasses = "rounded-2xl border border-[#292929] px-10 py-6 text-center text-xl font-medium text-white/60 transition hover:border-white/30 hover:text-white";
 
 ?>
 
@@ -71,7 +78,12 @@ if (
 
         <div class="mx-auto mb-16 flex max-w-3xl items-start justify-between">
 
-            <div class="flex flex-col items-center text-center">
+            <!-- Step 1 (always clickable) -->
+            <a
+                href="mystery.php?step=1"
+                class="flex flex-col items-center text-center"
+                <?= $step === 1 ? 'aria-current="step"' : '' ?>
+            >
                 <div class="flex h-14 w-14 items-center justify-center rounded-full border-4 border-red-900 bg-red-700 font-bold">
                     1
                 </div>
@@ -79,11 +91,20 @@ if (
                 <span class="mt-3 text-sm font-semibold">
                     Choose Genres
                 </span>
-            </div>
+            </a>
 
             <div class="mt-7 h-[3px] flex-1 <?= $step >= 2 ? 'bg-red-700' : 'bg-white/15' ?>"></div>
 
-            <div class="flex flex-col items-center text-center">
+            <!-- Step 2 (clickable once genres are selected) -->
+            <?php if ($canGoToStep2): ?>
+                <a
+                    href="mystery.php?step=2"
+                    class="flex flex-col items-center text-center"
+                    <?= $step === 2 ? 'aria-current="step"' : '' ?>
+                >
+            <?php else: ?>
+                <div class="flex flex-col items-center text-center">
+            <?php endif; ?>
 
                 <div class="flex h-14 w-14 items-center justify-center rounded-full
                     <?= $step >= 2 ? 'border-4 border-red-900 bg-red-700' : 'bg-white/15 text-white/50' ?>
@@ -97,10 +118,15 @@ if (
                     Pick 3 Films
                 </span>
 
-            </div>
+            <?php if ($canGoToStep2): ?>
+                </a>
+            <?php else: ?>
+                </div>
+            <?php endif; ?>
 
             <div class="mt-7 h-[3px] flex-1 <?= $step === 3 ? 'bg-red-700' : 'bg-white/15' ?>"></div>
 
+            <!-- Step 3 (not clickable, needs 3 films submitted) -->
             <div class="flex flex-col items-center text-center">
 
                 <div class="flex h-14 w-14 items-center justify-center rounded-full
@@ -209,7 +235,19 @@ if (
                 </div>
 
 
-                <div class="mt-16 flex justify-center">
+                <div class="mt-16 flex flex-col justify-center gap-5 sm:flex-row">
+
+                    <?php if ($canGoToStep2): ?>
+
+                        <!-- Back to the current picks without changing genres -->
+                        <a
+                            href="mystery.php?step=2"
+                            class="<?= $backButtonClasses ?>"
+                        >
+                            Cancel
+                        </a>
+
+                    <?php endif; ?>
 
                     <button
                         type="submit"
@@ -259,6 +297,15 @@ if (
                 <p class="py-12 text-center text-white/60">
                     No movies are available for your selected genres.
                 </p>
+
+                <div class="mt-8 flex justify-center">
+                    <a
+                        href="mystery.php?step=1"
+                        class="<?= $backButtonClasses ?>"
+                    >
+                        ← Back to Genres
+                    </a>
+                </div>
 
             <?php else: ?>
 
@@ -383,7 +430,14 @@ if (
                     </p>
 
 
-                    <div class="mt-12 flex justify-center">
+                    <div class="mt-12 flex flex-col justify-center gap-5 sm:flex-row">
+
+                        <a
+                            href="mystery.php?step=1"
+                            class="<?= $backButtonClasses ?>"
+                        >
+                            ← Back to Genres
+                        </a>
 
                         <button
                             type="submit"
@@ -580,10 +634,16 @@ if (
 
             <div class="mt-12 flex flex-col justify-center gap-5 sm:flex-row">
 
+                <a
+                    href="mystery.php?step=1"
+                    class="<?= $backButtonClasses ?>"
+                >
+                    ← Edit Genres
+                </a>
 
                 <a
                     href="mystery.php?step=2"
-                    class="rounded-2xl border border-[#292929] px-10 py-6 text-center text-xl font-medium text-white/60 transition hover:border-white/30 hover:text-white"
+                    class="<?= $backButtonClasses ?>"
                 >
                     ← Edit Picks
                 </a>
@@ -665,6 +725,8 @@ if (
             }
 
         });
+
+        updateGenreButton();
 
     }
 
