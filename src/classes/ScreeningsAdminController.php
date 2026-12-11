@@ -114,8 +114,8 @@ class ScreeningsAdminController extends AdminPageController
             || ($status === "scheduled" && $startTime <= new DateTimeImmutable())
         ) {
             $this->error = "Enter a valid start date and time; scheduled screenings must start in the future.";
-        } elseif ($screeningType === "" || mb_strlen($screeningType, "UTF-8") > 20) {
-            $this->error = "Screening type is required and must be 20 characters or fewer.";
+        } elseif (!in_array($screeningType, ["regular", "premiere"], true)) {
+            $this->error = "Choose a valid screening type.";
         } elseif (!in_array($status, ["scheduled", "cancelled", "completed"], true)) {
             $this->error = "Choose a valid screening status.";
         } elseif ($this->ticketTypes === []) {

@@ -76,7 +76,10 @@ $screenings = $page->screenings;
 
                 <label class="block text-sm font-medium" for="screening-type">
                     Screening type
-                    <input class="mt-2 h-12 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-3 text-background" id="screening-type" name="screening_type" maxlength="20" value="<?= AdminPageController::escape($screening["screening_type"] ?? "regular") ?>" required>
+                    <select class="mt-2 h-12 w-full rounded-lg border border-white/15 bg-[#1a1a1a] px-3 text-background" id="screening-type" name="screening_type" required>
+                        <option value="regular" <?= ($screening["screening_type"] ?? "regular") === "regular" ? "selected" : "" ?>>Regular</option>
+                        <option value="premiere" <?= ($screening["screening_type"] ?? "") === "premiere" ? "selected" : "" ?>>Daily premiere</option>
+                    </select>
                 </label>
 
                 <label class="block text-sm font-medium" for="screening-status">
@@ -88,7 +91,7 @@ $screenings = $page->screenings;
                     </select>
                 </label>
             </div>
-            <p class="text-xs leading-5 text-white/50">The end time is calculated from the selected movie’s runtime. Scheduled screenings cannot overlap in the same hall.</p>
+            <p class="text-xs leading-5 text-white/50">The end time is calculated from the selected movie’s runtime. Scheduled screenings cannot overlap in the same hall. Only one screening per day can be the daily premiere; marking a new one resets the previous one to regular.</p>
 
             <fieldset>
                 <legend class="text-sm font-medium">Ticket prices</legend>
@@ -161,7 +164,13 @@ $screenings = $page->screenings;
                                 <td class="px-4 py-4 font-medium"><?= AdminPageController::escape($listedScreening["movie_title"] ?? "Movie unavailable") ?></td>
                                 <td class="whitespace-nowrap px-4 py-4 text-white/70"><?= AdminPageController::escape(date("d M Y, H:i", strtotime($listedScreening["start_time"]))) ?></td>
                                 <td class="px-4 py-4 text-white/70"><?= AdminPageController::escape($listedScreening["hall_name"]) ?></td>
-                                <td class="px-4 py-4 text-white/70"><?= AdminPageController::escape($listedScreening["screening_type"]) ?></td>
+                                <td class="px-4 py-4">
+                                    <?php if ($listedScreening["screening_type"] === "premiere"): ?>
+                                        <span class="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white">Premiere</span>
+                                    <?php else: ?>
+                                        <span class="text-white/70">Regular</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="whitespace-nowrap px-4 py-4 text-white/70">
                                     <?php if ($listedScreening["seats_available"] !== null): ?>
                                         <?= (int) $listedScreening["seats_available"] ?> / <?= (int) $listedScreening["total_seats"] ?>
