@@ -7,11 +7,13 @@ $sql = "SELECT
             m.movie_duration,
             m.movie_release_date,
             m.movie_age_rating,
+            m.movie_poster_url,
             GROUP_CONCAT(DISTINCT g.genre_name ORDER BY g.genre_name SEPARATOR '|') AS genres
         FROM MOVIES AS m
         LEFT JOIN MOVIE_GENRES AS mg ON m.movie_id = mg.movie_id
         LEFT JOIN GENRES AS g ON mg.genre_id = g.genre_id
-        GROUP BY m.movie_id, m.movie_title, m.movie_duration, m.movie_release_date, m.movie_age_rating
+        GROUP BY m.movie_id, m.movie_title, m.movie_duration, m.movie_release_date,
+                 m.movie_age_rating, m.movie_poster_url
         ORDER BY m.movie_title";
 
 $result = $conn->query($sql);
@@ -92,7 +94,16 @@ $result->free();
                                 <?php if ($movie['movie_age_rating'] !== ''): ?>
                                     <span class="absolute right-3 top-3 rounded bg-black/75 px-2 py-1 text-xs font-bold"><?= htmlspecialchars($movie['movie_age_rating']) ?></span>
                                 <?php endif; ?>
-                                <img class="w-2/3 max-w-[190px] object-contain opacity-75" src="./pictures/mclogo.png" alt="" loading="lazy">
+                                <?php if (!empty($movie['movie_poster_url'])): ?>
+                                    <img
+                                        class="h-full w-full object-cover"
+                                        src="<?= htmlspecialchars($movie['movie_poster_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars($movie['movie_title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> poster"
+                                        loading="lazy"
+                                    >
+                                <?php else: ?>
+                                    <img class="w-2/3 max-w-[190px] object-contain opacity-75" src="./pictures/mclogo.png" alt="" loading="lazy">
+                                <?php endif; ?>
                             </div>
                             <div class="p-4">
                                 <div class="flex items-start justify-between gap-3">

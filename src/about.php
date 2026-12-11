@@ -231,6 +231,20 @@ include __DIR__ . '/header.php';
 
     </section>
 
+    <section class="bg-[#141414] px-6 py-10" aria-label="Movie image credits">
+        <div class="mx-auto flex max-w-[1200px] flex-col items-center gap-4 text-center">
+            <a href="https://www.themoviedb.org/" aria-label="The Movie Database (TMDB)">
+                <img
+                    class="h-auto w-36"
+                    src="https://www.themoviedb.org/assets/v4/logos/v2/blue_long_2-9665a76b1ae401a510ec1e0ca40ddcb3b0cfe45f1d51b77a308fea0845885648.svg"
+                    alt="The Movie Database (TMDB)"
+                >
+            </a>
+            <p class="max-w-2xl text-xs leading-5 text-[#a6a6a6]">
+                This product uses the TMDB API but is not endorsed or certified by TMDB.
+            </p>
+        </div>
+    </section>
 
     <!-- CALL TO ACTION -->
     <section class="bg-night px-6 py-28 text-center">

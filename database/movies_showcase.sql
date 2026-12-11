@@ -10,17 +10,20 @@ INSERT INTO GENRES (genre_id, genre_name) VALUES
 (9, 'Animation'),
 (10, 'Comedy');
 
-INSERT INTO MOVIES (movie_id, movie_title, movie_description, movie_duration, movie_release_date, movie_age_rating) VALUES
-(1, 'Inception', 'A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.', 148, '2010-07-16', 'PG-13'),
-(2, 'The Dark Knight', 'When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.', 152, '2008-07-18', 'PG-13'),
-(3, 'Interstellar', 'When Earth becomes uninhabitable, a team of explorers travels through a wormhole in space in an attempt to ensure humanity''s survival.', 169, '2014-11-07', 'PG-13'),
-(4, 'Pulp Fiction', 'The lives of two mob hitmen, a boxer, a gangster and his wife, and a pair of diner bandits intertwine in four tales of violence and redemption.', 154, '1994-10-14', 'R'),
-(5, 'The Matrix', 'When a beautiful stranger leads computer hacker Neo to a forbidding underworld, he discovers the shocking truth--the life he knows is the elaborate deception of an evil cyber-intelligence.', 136, '1999-03-31', 'R'),
-(6, 'Forrest Gump', 'The history of the United States from the 1950s to the 1970s unfolds from the perspective of an Alabama man with an IQ of 75, who yearns to be reunited with his childhood sweetheart.', 142, '1994-07-06', 'PG-13'),
-(7, 'Gladiator', 'A former Roman General sets out to exact vengeance against the corrupt emperor who murdered his family and sent him into slavery.', 155, '2000-05-05', 'R'),
-(8, 'Avatar', 'A paraplegic Marine dispatched to the moon Pandora on a unique mission becomes torn between following his orders and protecting the world he feels is his home.', 162, '2009-12-18', 'PG-13'),
-(9, 'Parasite', 'Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the destitute Kim clan.', 132, '2019-05-30', 'R'),
-(10, 'Spirited Away', 'During her family''s move to the suburbs, a sullen 10-year-old girl wanders into a world ruled by gods, witches, and spirits, and where humans are changed into beasts.', 125, '2001-07-20', 'PG');
+INSERT INTO MOVIES
+    (movie_id, movie_title, movie_description, movie_duration, movie_release_date,
+     movie_age_rating, movie_language, movie_poster_url)
+VALUES
+(1, 'Inception', 'A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.', 148, '2010-07-16', 'PG-13', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg'),
+(2, 'The Dark Knight', 'When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.', 152, '2008-07-18', 'PG-13', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/qJ2tW6WMUDux911r6m7haRef0WH.jpg'),
+(3, 'Interstellar', 'When Earth becomes uninhabitable, a team of explorers travels through a wormhole in space in an attempt to ensure humanity''s survival.', 169, '2014-11-07', 'PG-13', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg'),
+(4, 'Pulp Fiction', 'The lives of two mob hitmen, a boxer, a gangster and his wife, and a pair of diner bandits intertwine in four tales of violence and redemption.', 154, '1994-10-14', 'R', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/vQWk5YBFWF4bZaofAbv0tShwBvQ.jpg'),
+(5, 'The Matrix', 'When a beautiful stranger leads computer hacker Neo to a forbidding underworld, he discovers the shocking truth--the life he knows is the elaborate deception of an evil cyber-intelligence.', 136, '1999-03-31', 'R', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/gFY03aQYQ4e75rK9EccUawzd1Yk.jpg'),
+(6, 'Forrest Gump', 'The history of the United States from the 1950s to the 1970s unfolds from the perspective of an Alabama man with an IQ of 75, who yearns to be reunited with his childhood sweetheart.', 142, '1994-07-06', 'PG-13', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/9AZiblz5Xcvfkj0w7JGYP088dVS.jpg'),
+(7, 'Gladiator', 'A former Roman General sets out to exact vengeance against the corrupt emperor who murdered his family and sent him into slavery.', 155, '2000-05-05', 'R', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/aDb548BOkFfI4nFm0kx8A3Ezh7H.jpg'),
+(8, 'Avatar', 'A paraplegic Marine dispatched to the moon Pandora on a unique mission becomes torn between following his orders and protecting the world he feels is his home.', 162, '2009-12-18', 'PG-13', 'English', 'https://media.themoviedb.org/t/p/w300_and_h450_face/gKY6q7SjCkAU6FqvqWybDYgUKIF.jpg'),
+(9, 'Parasite', 'Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the destitute Kim clan.', 132, '2019-05-30', 'R', 'Korean', 'https://media.themoviedb.org/t/p/w300_and_h450_face/uJZTGqNwkD5EoQje5umXIvPcZ97.jpg'),
+(10, 'Spirited Away', 'During her family''s move to the suburbs, a sullen 10-year-old girl wanders into a world ruled by gods, witches, and spirits, and where humans are changed into beasts.', 125, '2001-07-20', 'PG', 'Japanese', 'https://media.themoviedb.org/t/p/w300_and_h450_face/fQjWDWnbNAE0eLDeYaVDkS2A4AJ.jpg');
 
 INSERT INTO MOVIE_GENRES (movie_id, genre_id) VALUES
 -- Inception (Action, Sci-Fi, Adventure)
