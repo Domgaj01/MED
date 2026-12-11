@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . "/parts/session.php";
 require_once __DIR__ . "/parts/db.php";
+require_once __DIR__ . "/classes/BookingPaymentManager.php";
+require_once __DIR__ . "/classes/StripeCheckoutClient.php";
 
 $escape = static function (string $value): string {
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
@@ -11,6 +13,14 @@ $sessionIdInput = $_GET["session_id"] ?? null;
 $booking = null;
 $seats = [];
 $pageError = "";
+$stripeSecretKey = getenv("STRIPE_SECRET_KEY");
+$stripeStatusCheckAvailable = is_string($stripeSecretKey)
+    && (strpos($stripeSecretKey, "sk_test_") === 0 || strpos($stripeSecretKey, "rk_test_") === 0);
+$autoCheckAttempt = filter_var($_GET["check"] ?? "0", FILTER_VALIDATE_INT);
+if ($autoCheckAttempt === false || $autoCheckAttempt < 0) {
+    $autoCheckAttempt = 0;
+}
+$autoCheckAttempt = min($autoCheckAttempt, 12);
 
 // Set in checkout.php when the payment was started from Mystery Cinema.
 $isMystery = is_array($checkoutContext)
@@ -44,6 +54,43 @@ if (
     $statement->close();
 
     if ($booking) {
+        if ($booking["booking_status"] === "pending") {
+            if ($stripeStatusCheckAvailable) {
+                try {
+                    $stripe = new StripeCheckoutClient($stripeSecretKey);
+                    $stripeSession = $stripe->retrieveCheckoutSession($sessionIdInput);
+                    if (($stripeSession["id"] ?? null) !== $sessionIdInput) {
+                        throw new UnexpectedValueException("The retrieved Stripe session does not match this checkout.");
+                    }
+
+                    if (($stripeSession["status"] ?? null) === "complete") {
+                        (new BookingPaymentManager($conn))->processCheckoutEvent(
+                            $stripeSession,
+                            "checkout.session.completed"
+                        );
+                    } elseif (($stripeSession["status"] ?? null) === "expired") {
+                        (new BookingPaymentManager($conn))->processCheckoutEvent(
+                            $stripeSession,
+                            "checkout.session.expired"
+                        );
+                    }
+
+                    $statusStatement = $conn->prepare(
+                        "SELECT booking_status FROM bookings WHERE booking_id = ? LIMIT 1"
+                    );
+                    $statusStatement->bind_param("i", $bookingId);
+                    $statusStatement->execute();
+                    $updatedBooking = $statusStatement->get_result()->fetch_assoc();
+                    $statusStatement->close();
+                    if ($updatedBooking) {
+                        $booking["booking_status"] = (string) $updatedBooking["booking_status"];
+                    }
+                } catch (Throwable $exception) {
+                    error_log("Stripe checkout status could not be reconciled: " . $exception->getMessage());
+                }
+            }
+        }
+
         $seatStatement = $conn->prepare(
             "SELECT seat.`row_number`, seat.seat_number
              FROM booking_seats AS booked_seat
@@ -134,8 +181,21 @@ if ($booking) {
         <section class="rounded-2xl border border-white/10 bg-[#191919] p-6 sm:p-8" role="status" aria-live="polite">
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#ef5552]">Payment processing</p>
             <h1 class="mt-3 text-2xl font-extrabold">We're confirming your booking.</h1>
-            <p class="mt-3 text-sm leading-6 text-[#aaa]">Your payment has returned from Stripe. This page will update when Stripe confirms it. Please refresh in a few seconds.</p>
-            <a class="mt-6 inline-flex min-h-11 items-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white" href="<?= $escape("checkout-success.php?session_id=" . rawurlencode($sessionIdInput)) ?>">Refresh status</a>
+            <p class="mt-3 text-sm leading-6 text-[#aaa]">We haven't confirmed the payment yet. Do not pay again.</p>
+            <?php if ($stripeStatusCheckAvailable && $autoCheckAttempt < 12): ?>
+                <p class="mt-2 text-sm leading-6 text-[#aaa]">Keep this page open; we'll check again automatically every 10 seconds for up to 2 minutes.</p>
+                <script>
+                    window.setTimeout(() => {
+                        const nextCheck = new URL(window.location.href);
+                        nextCheck.searchParams.set("check", "<?= $autoCheckAttempt + 1 ?>");
+                        window.location.replace(nextCheck.href);
+                    }, 10000);
+                </script>
+            <?php else: ?>
+                <p class="mt-2 text-sm leading-6 text-[#aaa]">We still couldn't confirm the payment. Contact the cinema with booking number #<?= (int) $booking["booking_id"] ?> before trying to book again.</p>
+                <a class="mt-5 inline-flex min-h-11 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white" href="about.php#contact">Contact the cinema</a>
+            <?php endif; ?>
+            <a class="mt-6 inline-flex min-h-11 items-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white" href="<?= $escape("checkout-success.php?session_id=" . rawurlencode($sessionIdInput)) ?>">Check status now</a>
         </section>
     <?php else: ?>
         <section class="rounded-2xl border border-white/10 bg-[#191919] p-6 sm:p-8">

@@ -50,4 +50,24 @@ class StripeCheckoutClient
 
         return $response;
     }
+
+    public function retrieveCheckoutSession(string $sessionId): array
+    {
+        if (strpos($sessionId, "cs_test_") !== 0) {
+            throw new InvalidArgumentException("Only Stripe test-mode checkout sessions are accepted.");
+        }
+
+        try {
+            $session = $this->client->checkout->sessions->retrieve($sessionId);
+        } catch (\Stripe\Exception\ApiErrorException $exception) {
+            error_log("Stripe Checkout session lookup failed: " . $exception->getMessage());
+            throw new RuntimeException(
+                "Stripe could not verify the checkout session. Please try again.",
+                0,
+                $exception
+            );
+        }
+
+        return $session->toArray();
+    }
 }

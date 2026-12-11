@@ -69,6 +69,7 @@ $pageError = "";
 $statusMessage = "";
 $order = null;
 $pendingCheckoutUrl = null;
+$pendingStatusUrl = null;
 $confirmedBookingUrl = null;
 $customerName = "";
 $customerEmail = "";
@@ -522,6 +523,8 @@ if (
         $paymentStatus = $paymentManager->getBookingStatus($paymentContext["booking_id"]);
         if ($paymentStatus === "pending") {
             $pendingCheckoutUrl = $paymentContext["url"];
+            $pendingStatusUrl = "checkout-success.php?session_id="
+                . rawurlencode($paymentContext["session_id"]);
         } elseif ($paymentStatus === "confirmed") {
             $confirmedBookingUrl = "checkout-success.php?session_id="
                 . rawurlencode($paymentContext["session_id"]);
@@ -608,8 +611,9 @@ if (
                     <section class="rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="customer-details-title">
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Guest checkout</p>
                         <h2 class="mt-2 text-xl font-bold" id="customer-details-title">Your payment is waiting</h2>
-                        <p class="mt-2 text-sm leading-6 text-[#999]">Your seats are temporarily held. Resume the Stripe Checkout session to finish paying.</p>
+                        <p class="mt-2 text-sm leading-6 text-[#999]">Your seats are temporarily held. Resume the Stripe Checkout session to finish paying, or check its status if you already paid.</p>
                         <a class="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark" href="<?= $escape($pendingCheckoutUrl) ?>">Resume secure payment</a>
+                        <a class="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="<?= $escape($pendingStatusUrl) ?>">Check payment status</a>
                     </section>
                 <?php elseif ($confirmedBookingUrl !== null): ?>
                     <section class="rounded-2xl border border-emerald-400/20 bg-[#191919] p-5 sm:p-7" aria-labelledby="customer-details-title">
@@ -658,7 +662,16 @@ if (
             </div>
         </div>
     <?php else: ?>
-        <a class="inline-flex min-h-12 items-center rounded-xl bg-accent px-5 text-sm font-bold text-white transition hover:bg-accent-dark" href="<?= $escape($returnToSeatsUrl) ?>">Return to seat selection</a>
+        <?php if ($pendingCheckoutUrl !== null): ?>
+            <section class="mb-6 rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="pending-checkout-title">
+                <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Existing checkout</p>
+                <h2 class="mt-2 text-xl font-bold" id="pending-checkout-title">Finish or verify your current payment</h2>
+                <p class="mt-2 text-sm leading-6 text-[#999]">If you already paid, check the payment status below. Do not pay again if Stripe says it is complete.</p>
+                <a class="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="<?= $escape($pendingStatusUrl) ?>">Check payment status</a>
+                <a class="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark" href="<?= $escape($pendingCheckoutUrl) ?>">Resume current checkout</a>
+            </section>
+        <?php endif; ?>
+        <a class="inline-flex min-h-12 items-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="<?= $escape($returnToSeatsUrl) ?>">Return to seat selection</a>
     <?php endif; ?>
 </main>
 
