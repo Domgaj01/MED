@@ -130,3 +130,15 @@ WHERE NOT EXISTS (
     WHERE existing.title = demo.title
       AND existing.category_id = c.category_id
 );
+
+UPDATE food_drinks_products
+SET image_url = 'https://commons.wikimedia.org/wiki/Special:FilePath/Hotdog_-_Evan_Swigart.jpg?width=900'
+WHERE title = 'Hot Dog';
+
+UPDATE food_drinks_products
+SET image_url = 'https://commons.wikimedia.org/wiki/Special:FilePath/%C3%84ss%C3%A4_Mix.jpg?width=900'
+WHERE title = 'Candy Mix';
+
+UPDATE food_drinks_products
+SET image_url = 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=900&q=85'
+WHERE title = 'Ice Cream';
