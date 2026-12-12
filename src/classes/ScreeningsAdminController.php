@@ -130,8 +130,18 @@ class ScreeningsAdminController extends AdminPageController
             $this->screening["start_time"] = $startTimeSql;
 
             try {
+                // Skip the overlap check when the schedule did not change
+                // (e.g. only the screening type was switched to "premiere").
+                $scheduleChanged = $this->isCreating
+                    || $this->originalScreening === null
+                    || (int) $this->originalScreening["hall_id"] !== (int) $hallId
+                    || $this->originalScreening["start_time"] !== $startTimeSql
+                    || $this->originalScreening["end_time"] !== $endTime
+                    || $this->originalScreening["status"] !== "scheduled";
+
                 if (
                     $status === "scheduled"
+                    && $scheduleChanged
                     && $this->screeningManager->hasHallConflict(
                         $hallId,
                         $startTimeSql,
