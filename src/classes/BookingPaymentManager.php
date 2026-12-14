@@ -440,6 +440,220 @@ class BookingPaymentManager
         }
     }
 
+    
+public function cancelConfirmedBooking(
+    int $bookingId,
+    int $customerId,
+    StripeCheckoutClient $stripeClient
+): void {
+    if ($bookingId < 1 || $customerId < 1) {
+        throw new InvalidArgumentException("Invalid booking or customer.");
+    }
+
+    // First, load and verify the booking without holding a transaction
+    // open while communicating with Stripe.
+    $bookingStatement = $this->connection->prepare(
+        "SELECT
+            b.booking_id,
+            b.booking_status,
+            b.total_amount,
+            b.stripe_checkout_session_id,
+            s.start_time
+         FROM bookings AS b
+         INNER JOIN screenings AS s ON s.screening_id = b.screening_id
+         WHERE b.booking_id = ?
+           AND b.customer_id = ?
+         LIMIT 1"
+    );
+
+    $bookingStatement->bind_param("ii", $bookingId, $customerId);
+    $bookingStatement->execute();
+    $booking = $bookingStatement->get_result()->fetch_assoc();
+    $bookingStatement->close();
+
+    if (!$booking) {
+        throw new RuntimeException("Booking not found.");
+    }
+
+    if ($booking["booking_status"] !== "confirmed") {
+        throw new RuntimeException("Only confirmed bookings can be cancelled here.");
+    }
+
+    $deadline = strtotime($booking["start_time"]);
+
+    if ($deadline === false || $deadline < time() + 86400) {
+        throw new RuntimeException(
+            "Bookings can only be cancelled at least 24 hours before the screening."
+        );
+    }
+
+    $sessionId = $booking["stripe_checkout_session_id"];
+
+    if (!is_string($sessionId) || $sessionId === "") {
+        throw new RuntimeException("The Stripe payment session is missing.");
+    }
+
+    // Verify the latest payment record.
+    $paymentStatement = $this->connection->prepare(
+        "SELECT payment_id, payment_status
+         FROM payments
+         WHERE booking_id = ?
+         ORDER BY payment_id DESC
+         LIMIT 1"
+    );
+
+    $paymentStatement->bind_param("i", $bookingId);
+    $paymentStatement->execute();
+    $payment = $paymentStatement->get_result()->fetch_assoc();
+    $paymentStatement->close();
+
+    if (!$payment || $payment["payment_status"] !== "paid") {
+        throw new RuntimeException("A paid booking is required for this refund.");
+    }
+
+    // Verify the Stripe Checkout Session and PaymentIntent.
+    $session = $stripeClient->retrieveCheckoutSessionForRefund($sessionId);
+
+    $paymentIntent = $session["payment_intent"] ?? null;
+
+    if (
+        ($session["id"] ?? null) !== $sessionId
+        || ($session["payment_status"] ?? null) !== "paid"
+        || !is_array($paymentIntent)
+        || !is_string($paymentIntent["id"] ?? null)
+        || ($paymentIntent["status"] ?? null) !== "succeeded"
+        || (int) ($session["amount_total"] ?? 0)
+            !== self::amountToCents((string) $booking["total_amount"])
+        || ($session["currency"] ?? null) !== "dkk"
+    ) {
+        throw new RuntimeException("The Stripe payment could not be verified.");
+    }
+
+    // Request the full refund. Reusing this key prevents duplicate refunds.
+    $refund = $stripeClient->createFullRefund(
+        $paymentIntent["id"],
+        "booking-refund-" . $bookingId
+    );
+
+    if (($refund["status"] ?? null) !== "succeeded") {
+        throw new RuntimeException(
+            "The refund has not completed yet. The booking remains confirmed."
+        );
+    }
+
+    // Stripe confirmed the refund. Now update the database atomically.
+    $this->connection->begin_transaction();
+
+    try {
+        $lockStatement = $this->connection->prepare(
+            "SELECT booking_status, stripe_checkout_session_id
+             FROM bookings
+             WHERE booking_id = ?
+               AND customer_id = ?
+             LIMIT 1
+             FOR UPDATE"
+        );
+
+        $lockStatement->bind_param("ii", $bookingId, $customerId);
+        $lockStatement->execute();
+        $lockedBooking = $lockStatement->get_result()->fetch_assoc();
+        $lockStatement->close();
+
+        if (!$lockedBooking) {
+            throw new RuntimeException("Booking not found after refund.");
+        }
+
+        // A previous attempt may already have completed the database update.
+        if ($lockedBooking["booking_status"] === "cancelled") {
+            $checkPayment = $this->connection->prepare(
+                "SELECT payment_status
+                 FROM payments
+                 WHERE payment_id = ?
+                 LIMIT 1"
+            );
+
+            $paymentId = (int) $payment["payment_id"];
+            $checkPayment->bind_param("i", $paymentId);
+            $checkPayment->execute();
+            $existingPayment = $checkPayment->get_result()->fetch_assoc();
+            $checkPayment->close();
+
+            if (
+                $lockedBooking["stripe_checkout_session_id"] === $sessionId
+                && ($existingPayment["payment_status"] ?? null) === "refunded"
+            ) {
+                $this->connection->commit();
+                return;
+            }
+
+            throw new RuntimeException("The booking state changed unexpectedly.");
+        }
+
+        if (
+            $lockedBooking["booking_status"] !== "confirmed"
+            || $lockedBooking["stripe_checkout_session_id"] !== $sessionId
+        ) {
+            throw new RuntimeException("The booking state changed unexpectedly.");
+        }
+
+        $updateBooking = $this->connection->prepare(
+            "UPDATE bookings
+             SET booking_status = 'cancelled',
+                 cancelled_at = CURRENT_TIMESTAMP
+             WHERE booking_id = ?
+               AND customer_id = ?
+               AND booking_status = 'confirmed'"
+        );
+
+        $updateBooking->bind_param("ii", $bookingId, $customerId);
+        $updateBooking->execute();
+
+        if ($updateBooking->affected_rows !== 1) {
+            $updateBooking->close();
+            throw new RuntimeException("The booking could not be cancelled.");
+        }
+
+        $updateBooking->close();
+
+        $updatePayment = $this->connection->prepare(
+            "UPDATE payments
+             SET payment_status = 'refunded'
+             WHERE payment_id = ?
+               AND payment_status = 'paid'"
+        );
+
+        $paymentId = (int) $payment["payment_id"];
+        $updatePayment->bind_param("i", $paymentId);
+        $updatePayment->execute();
+
+        if ($updatePayment->affected_rows !== 1) {
+            $updatePayment->close();
+            throw new RuntimeException("The payment status could not be updated.");
+        }
+
+        $updatePayment->close();
+
+        $deleteSeats = $this->connection->prepare(
+            "DELETE FROM booking_seats WHERE booking_id = ?"
+        );
+        $deleteSeats->bind_param("i", $bookingId);
+        $deleteSeats->execute();
+        $deleteSeats->close();
+
+        $deleteReservations = $this->connection->prepare(
+            "DELETE FROM active_seat_reservations WHERE booking_id = ?"
+        );
+        $deleteReservations->bind_param("i", $bookingId);
+        $deleteReservations->execute();
+        $deleteReservations->close();
+
+        $this->connection->commit();
+    } catch (Throwable $exception) {
+        $this->connection->rollback();
+        throw $exception;
+    }
+}
+
     public function processCheckoutEvent(array $session, string $eventType): void
     {
         $bookingId = filter_var(

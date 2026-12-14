@@ -1,13 +1,84 @@
 <?php
 require_once __DIR__ . "/parts/session.php";
 require_once __DIR__ . "/parts/db.php";
+require_once __DIR__ . "/classes/BookingPaymentManager.php";
+require_once __DIR__ . "/classes/StripeCheckoutClient.php";
 
 confirm_logged_in();
 
 $userId = (int) $_SESSION["user_id"];
 
+if (
+    !isset($_SESSION["profile_cancel_csrf_token"])
+    || !is_string($_SESSION["profile_cancel_csrf_token"])
+) {
+    $_SESSION["profile_cancel_csrf_token"] = bin2hex(random_bytes(32));
+}
+
+$profileCsrfToken = $_SESSION["profile_cancel_csrf_token"];
+
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST"
+    && ($_POST["action"] ?? "") === "cancel_booking"
+) {
+    $submittedToken = $_POST["csrf_token"] ?? null;
+    $bookingId = filter_var($_POST["booking_id"] ?? null, FILTER_VALIDATE_INT);
+
+    try {
+        if (
+            !is_string($submittedToken)
+            || !hash_equals($profileCsrfToken, $submittedToken)
+        ) {
+            throw new RuntimeException("Your session expired. Please try again.");
+        }
+
+        if ($bookingId === false || $bookingId < 1) {
+            throw new RuntimeException("Invalid booking.");
+        }
+
+        $stripeSecretKey = getenv("STRIPE_SECRET_KEY");
+
+        if (
+            !is_string($stripeSecretKey)
+            || (
+                strpos($stripeSecretKey, "sk_test_") !== 0
+                && strpos($stripeSecretKey, "rk_test_") !== 0
+            )
+        ) {
+            throw new RuntimeException("Stripe test mode is not configured.");
+        }
+
+        $paymentManager = new BookingPaymentManager($conn);
+        $stripeClient = new StripeCheckoutClient($stripeSecretKey);
+
+        $paymentManager->cancelConfirmedBooking(
+            (int) $bookingId,
+            $userId,
+            $stripeClient
+        );
+
+        $_SESSION["profile_cancel_message"] = [
+            "type" => "success",
+            "text" => "Your booking was cancelled and the refund was processed."
+        ];
+    } catch (Throwable $exception) {
+        error_log("Booking cancellation failed: " . $exception->getMessage());
+
+        $_SESSION["profile_cancel_message"] = [
+            "type" => "error",
+            "text" => $exception->getMessage()
+        ];
+    }
+
+    redirect_to("profile.php#bookings");
+}
+
+$profileFlash = $_SESSION["profile_cancel_message"] ?? null;
+unset($_SESSION["profile_cancel_message"]);
+
+
 $stmt = $conn->prepare(
-    "SELECT user_id, username, email, role, is_active, created_at
+    "SELECT user_id, username, role, is_active, created_at
      FROM users
      WHERE user_id = ?
      LIMIT 1"
@@ -26,11 +97,12 @@ if (!$user || (int) $user["is_active"] !== 1) {
 }
 
 $username = (string) $user["username"];
-$email = is_string($user["email"]) ? $user["email"] : "";
+$email = "";
 $memberSince = date("d M Y", strtotime($user["created_at"]));
 
 $bookings = [];
 $bookingsError = false;
+
 
 $sql = "
     SELECT
@@ -110,6 +182,11 @@ if ($stmt) {
     error_log("Profile bookings query failed: " . $conn->error);
     $bookingsError = true;
 }
+$activeBookings = array_values(array_filter(
+    $bookings,
+    static fn(array $booking): bool =>
+        $booking["booking_status"] !== "cancelled"
+));
 ?>
 <?php include __DIR__ . "/header.php"; ?>
 
@@ -157,8 +234,8 @@ if ($stmt) {
                 <p class="text-xs uppercase tracking-wide text-white/40">
                     Email address
                 </p>
-                <p class="mt-2 font-medium">
-                    <?= htmlspecialchars($email, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>
+                <p class="mt-2 font-medium text-white/50">
+                    Not available
                 </p>
             </div>
 
@@ -184,6 +261,17 @@ if ($stmt) {
 </div>
 
     <section id="bookings" class="mt-10">
+    <?php if (is_array($profileFlash)): ?>
+    <div class="mt-4 rounded-xl border p-4 text-sm <?= ($profileFlash["type"] ?? "") === "success"
+        ? "border-green-500/30 bg-green-500/10 text-green-300"
+        : "border-red-500/30 bg-red-500/10 text-red-300" ?>">
+        <?= htmlspecialchars(
+            (string) ($profileFlash["text"] ?? ""),
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            "UTF-8"
+        ) ?>
+    </div>
+<?php endif; ?>
     <h2 class="text-xl font-bold">My Bookings</h2>
 
     <?php if ($bookingsError): ?>
@@ -191,7 +279,7 @@ if ($stmt) {
             Bookings are temporarily unavailable. Please try again later.
         </p>
 
-    <?php elseif (empty($bookings)): ?>
+    <?php elseif (empty($activeBookings)): ?>
         <div class="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
             <p class="font-medium">You don't have any bookings yet.</p>
             <p class="mt-2 text-sm text-white/50">
@@ -205,7 +293,7 @@ if ($stmt) {
 
     <?php else: ?>
         <div class="mt-4 space-y-4">
-            <?php foreach ($bookings as $booking): ?>
+            <?php foreach ($activeBookings as $booking): ?>
                 <article class="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
@@ -252,6 +340,31 @@ if ($stmt) {
                             </p>
                         </div>
                     </div>
+
+                    <?php
+                    $screeningTimestamp = strtotime($booking["start_time"]);
+                    $canCancelBooking =
+                        $booking["booking_status"] === "confirmed"
+                        && ($booking["payment_status"] ?? null) === "paid"
+                        && $screeningTimestamp !== false
+                        && $screeningTimestamp >= time() + 86400;
+                    ?>
+
+                    <?php if ($canCancelBooking): ?>
+                        <form method="POST" action="profile.php#bookings" class="mt-6">
+                            <input type="hidden" name="action" value="cancel_booking">
+                            <input type="hidden" name="booking_id" value="<?= (int) $booking["booking_id"] ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($profileCsrfToken, ENT_QUOTES, "UTF-8") ?>">
+
+                            <button
+                                type="submit"
+                                onclick="return confirm('Are you sure you want to cancel this booking? A full refund will be issued.');"
+                                class="rounded-xl border border-red-500/40 px-5 py-3 text-sm font-bold text-red-300 transition hover:bg-red-500/10">
+                                Cancel Booking
+                            </button>
+                        </form>
+                    <?php endif; ?>
+
                 </article>
             <?php endforeach; ?>
         </div>
