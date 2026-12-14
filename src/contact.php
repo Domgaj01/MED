@@ -75,7 +75,8 @@ try {
     redirect_to("about.php#contact");
 }
 
-// Send a confirmation email to the customer.
+
+// Send the message to the cinema and a confirmation to the customer.
 try {
     require_once __DIR__ . "/../vendor/autoload.php";
 
@@ -103,16 +104,42 @@ try {
         $mailConfig["from_name"]
     );
 
-    $mail->addAddress($email, $name);
+    // Prepare safe content for the email.
+    $safeName = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+    $safeEmail = htmlspecialchars($email, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+    $safeSubject = htmlspecialchars($subject, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+    $safeMessage = nl2br(htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8"));
+
+    // 1. Send the user's message to Mystery Cinema.
+    $mail->addAddress("mysterycinema.team@gmail.com");
+    $mail->addReplyTo($email, $name);
 
     $mail->isHTML(true);
-    $mail->Subject = "Thank you for contacting Mystery Cinema";
+    $mail->Subject = "New contact form message: " . $subject;
 
-    $safeName = htmlspecialchars(
-        $name,
-        ENT_QUOTES | ENT_SUBSTITUTE,
-        "UTF-8"
-    );
+    $mail->Body = "
+        <h2>New contact form message</h2>
+        <p><strong>Name:</strong> {$safeName}</p>
+        <p><strong>Email:</strong> {$safeEmail}</p>
+        <p><strong>Subject:</strong> {$safeSubject}</p>
+        <p><strong>Message:</strong><br>{$safeMessage}</p>
+    ";
+
+    $mail->AltBody =
+        "New contact form message\n\n" .
+        "Name: {$name}\n" .
+        "Email: {$email}\n" .
+        "Subject: {$subject}\n\n" .
+        "Message:\n{$message}";
+
+    $mail->send();
+
+    // 2. Send a confirmation email to the customer.
+    $mail->clearAddresses();
+    $mail->clearReplyTos();
+    $mail->addAddress($email, $name);
+
+    $mail->Subject = "Thank you for contacting Mystery Cinema";
 
     $mail->Body = "
         <div style='font-family: Arial, sans-serif; line-height: 1.6;'>
@@ -136,15 +163,11 @@ try {
     $mail->send();
 
     $_SESSION["contact_success"] =
-        "Thank you! Your message has been received. A confirmation email has been sent to you.";
+        "Thank you! Your message has been received and a confirmation email has been sent to you.";
 
 } catch (Throwable $exception) {
-    // The message is already saved, so do not report the submission as lost.
-    error_log("Contact confirmation email failed: " . $exception->getMessage());
+    error_log("Contact email failed: " . $exception->getMessage());
 
     $_SESSION["contact_success"] =
-        "Your message has been received, but we could not send a confirmation email.";
+        "Your message has been received, but we could not send all emails.";
 }
-
-// Redirect to prevent duplicate submissions on refresh.
-redirect_to("about.php#contact");
