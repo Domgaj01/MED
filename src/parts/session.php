@@ -1,5 +1,14 @@
 <?php
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    $isHttps = isset($_SERVER["HTTPS"])
+        && strtolower((string) $_SERVER["HTTPS"]) === "on";
+    session_set_cookie_params([
+        "lifetime" => 0,
+        "path" => "/",
+        "secure" => $isHttps,
+        "httponly" => true,
+        "samesite" => "Lax",
+    ]);
     session_start();
 }
 
