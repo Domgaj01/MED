@@ -242,27 +242,38 @@ class SiteContentManager
         return $deleted;
     }
 
-    public function getTodayScreenings(): array
-    {
-        $result = $this->connection->query(
-            "SELECT screening.screening_id, screening.start_time, screening.screening_type,
-                    movie.movie_id, movie.movie_title, movie.movie_age_rating,
-                    hall.hall_name
-             FROM screenings AS screening
-             INNER JOIN MOVIES AS movie ON movie.movie_id = screening.movie_id
-             INNER JOIN halls AS hall ON hall.hall_id = screening.hall_id
-             WHERE screening.status = 'scheduled'
-               AND movie.movie_is_available = 1
-               AND hall.is_active = 1
-               AND screening.start_time >= CURRENT_DATE
-               AND screening.start_time < CURRENT_DATE + INTERVAL 1 DAY
-               AND screening.start_time >= CURRENT_TIMESTAMP
-             ORDER BY screening.start_time
-             LIMIT 12"
-        );
-        $screenings = $result->fetch_all(MYSQLI_ASSOC);
-        $result->free();
+    
+public function getTodayScreenings(): array
+{
+    $result = $this->connection->query(
+        "SELECT
+            screening.screening_id,
+            screening.start_time,
+            screening.end_time,
+            screening.screening_type,
+            movie.movie_id,
+            movie.movie_title,
+            movie.movie_age_rating,
+            movie.movie_duration,
+            hall.hall_name
+         FROM screenings AS screening
+         INNER JOIN MOVIES AS movie
+            ON movie.movie_id = screening.movie_id
+         INNER JOIN halls AS hall
+            ON hall.hall_id = screening.hall_id
+         WHERE screening.status = 'scheduled'
+           AND movie.movie_is_available = 1
+           AND hall.is_active = 1
+           AND screening.start_time >= CURRENT_TIMESTAMP
+           AND screening.start_time < CURRENT_DATE + INTERVAL 33 DAY
+         ORDER BY screening.start_time ASC
+         LIMIT 12"
+    );
 
-        return $screenings;
-    }
+    $screenings = $result->fetch_all(MYSQLI_ASSOC);
+    $result->free();
+
+    return $screenings;
+}
+
 }

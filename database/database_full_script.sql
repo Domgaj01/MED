@@ -832,3 +832,60 @@ WHERE movie_title IN (
     'Jurassic Park', 'Back to the Future', 'Mean Girls', 'Prisoners',
     'Whiplash', 'Joker'
 );
+-- ============================================================
+-- SCREENINGS FIX!
+-- ============================================================
+
+
+INSERT INTO screenings
+    (movie_id, hall_id, start_time, end_time, screening_type, status)
+WITH RECURSIVE dates AS (
+    SELECT DATE('2026-12-14') AS show_date
+    UNION ALL
+    SELECT DATE_ADD(show_date, INTERVAL 1 DAY)
+    FROM dates
+    WHERE show_date < '2026-12-21'
+),
+slots AS (
+    SELECT '13:00:00' AS show_time
+    UNION ALL SELECT '16:00:00'
+    UNION ALL SELECT '19:00:00'
+)
+SELECT
+    m.movie_id,
+    h.hall_id,
+    TIMESTAMP(d.show_date, s.show_time),
+    DATE_ADD(
+        TIMESTAMP(d.show_date, s.show_time),
+        INTERVAL m.movie_duration MINUTE
+    ),
+    'regular',
+    'scheduled'
+FROM MOVIES m
+CROSS JOIN dates d
+CROSS JOIN slots s
+CROSS JOIN halls h
+WHERE m.movie_title = 'A Quiet Place'
+  AND m.movie_is_available = 1
+  AND h.is_active = 1;
+
+
+INSERT INTO screening_ticket_prices
+    (screening_id, ticket_type_id, ticket_price)
+SELECT
+    s.screening_id,
+    t.ticket_type_id,
+    CASE t.ticket_type_name
+        WHEN 'Adult'  THEN 115.00
+        WHEN 'Child'  THEN 75.00
+        WHEN 'Senior' THEN 85.00
+    END
+FROM screenings s
+JOIN MOVIES m
+    ON m.movie_id = s.movie_id
+CROSS JOIN ticket_types t
+WHERE m.movie_title = 'A Quiet Place'
+  AND DATE(s.start_time) BETWEEN '2026-12-14' AND '2026-12-21'
+  AND s.screening_type = 'regular'
+  AND s.status = 'scheduled';
+
