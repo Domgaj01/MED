@@ -114,6 +114,9 @@ CREATE TABLE ticket_types (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO users (username, password_hash, role, is_active)
+VALUES ('kimogsoren', '$2b$12$./QeDsrSYZpbLItKrEwgse8uyMuwjb1tOY0U7SxuPN2ouQ3vu3eD2', 'admin', TRUE);
+
 CREATE TABLE screening_ticket_prices (
     screening_ticket_price_id INT AUTO_INCREMENT PRIMARY KEY,
     screening_id INT NOT NULL,
