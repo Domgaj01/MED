@@ -661,42 +661,39 @@ CROSS JOIN (
     SELECT 11 UNION ALL SELECT 12
 ) AS seat_numbers;
 
--- ---------- Screenings (relative to today: +3 to +6 days) ----------
+-- ---------- Screenings (fixed period: 16.12.2026 - 04.01.2027) ----------
+-- 20 days x 3 halls x 3 slots (13:00, 16:00, 19:00) = 180 screenings.
+-- Movies 1-10 rotate so that no movie repeats within a single day.
+-- The longest of these movies (Interstellar, 169 min) fits into the 3-hour
+-- slot and ends at 21:49 at the latest, before closing time.
 INSERT INTO screenings (movie_id, hall_id, start_time, end_time, screening_type, status)
 SELECT
     movie.movie_id,
     hall.hall_id,
-    TIMESTAMP(DATE_ADD(CURRENT_DATE, INTERVAL showcase.day_offset DAY), showcase.show_time),
-    DATE_ADD(
-        TIMESTAMP(DATE_ADD(CURRENT_DATE, INTERVAL showcase.day_offset DAY), showcase.show_time),
-        INTERVAL movie.movie_duration MINUTE
-    ),
+    TIMESTAMP(cal.show_date, slot.show_time),
+    DATE_ADD(TIMESTAMP(cal.show_date, slot.show_time), INTERVAL movie.movie_duration MINUTE),
     'regular',
     'scheduled'
 FROM (
-    SELECT 3 AS day_offset, '13:00:00' AS show_time, 'Hall 1' AS hall_name, 'Inception' AS movie_title
-    UNION ALL SELECT 3, '16:00:00', 'Hall 1', 'The Matrix'
-    UNION ALL SELECT 3, '16:00:00', 'Hall 2', 'The Dark Knight'
-    UNION ALL SELECT 3, '19:00:00', 'Hall 3', 'Interstellar'
-
-    UNION ALL SELECT 4, '13:00:00', 'Hall 1', 'Avatar'
-    UNION ALL SELECT 4, '13:00:00', 'Hall 2', 'Forrest Gump'
-    UNION ALL SELECT 4, '16:00:00', 'Hall 2', 'Parasite'
-    UNION ALL SELECT 4, '16:00:00', 'Hall 3', 'Gladiator'
-
-    UNION ALL SELECT 5, '13:00:00', 'Hall 3', 'Spirited Away'
-    UNION ALL SELECT 5, '16:00:00', 'Hall 1', 'Pulp Fiction'
-    UNION ALL SELECT 5, '16:00:00', 'Hall 3', 'The Dark Knight'
-    UNION ALL SELECT 5, '19:00:00', 'Hall 2', 'Inception'
-
-    UNION ALL SELECT 6, '13:00:00', 'Hall 2', 'Avatar'
-    UNION ALL SELECT 6, '16:00:00', 'Hall 3', 'Forrest Gump'
-    UNION ALL SELECT 6, '19:00:00', 'Hall 1', 'Interstellar'
-) AS showcase
-INNER JOIN MOVIES AS movie ON movie.movie_title = showcase.movie_title
-INNER JOIN halls AS hall ON hall.hall_name = showcase.hall_name
-WHERE movie.movie_is_available = 1
-  AND hall.is_active = 1;
+    SELECT nums.n, DATE_ADD('2026-12-16', INTERVAL nums.n DAY) AS show_date
+    FROM (
+        SELECT ones.x + tens.x * 10 AS n
+        FROM (SELECT 0 AS x UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+              UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) AS ones
+        CROSS JOIN (SELECT 0 AS x UNION ALL SELECT 1) AS tens
+    ) AS nums
+    WHERE nums.n <= 19            -- 16.12.2026 + 19 days = 04.01.2027
+) AS cal
+CROSS JOIN (
+    SELECT 0 AS slot_no, '13:00:00' AS show_time
+    UNION ALL SELECT 1, '16:00:00'
+    UNION ALL SELECT 2, '19:00:00'
+) AS slot
+INNER JOIN halls AS hall
+    ON hall.is_active = 1
+INNER JOIN MOVIES AS movie
+    ON movie.movie_id = MOD(cal.n * 9 + (hall.hall_id - 1) * 3 + slot.slot_no, 10) + 1
+   AND movie.movie_is_available = 1;
 
 -- ---------- Ticket prices for every screening ----------
 INSERT INTO screening_ticket_prices (screening_id, ticket_type_id, ticket_price)
