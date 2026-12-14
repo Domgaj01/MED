@@ -45,14 +45,7 @@
                         <li><a class="transition-colors hover:text-background" href="./login.php">Login</a></li>
                     <?php endif; ?>
                     <li><a class="transition-colors hover:text-background" href="./profile.php">My Profile</a></li>
-                    <li>
-                        <?php if ($footerSettings["contact_email"] !== ""): ?>
-                            <a class="transition-colors hover:text-background" href="mailto:<?= htmlspecialchars($footerSettings["contact_email"], ENT_QUOTES, "UTF-8") ?>">Contact Us</a>
-                        <?php else: ?>
-                            <span>Contact Us</span>
-                        <?php endif; ?>
-                    </li>
-                </ul>
+                    <li><a class="transition-colors hover:text-background" href="./about.php#contact">Contact Us</a></li>
             </nav>
 
             <div>
