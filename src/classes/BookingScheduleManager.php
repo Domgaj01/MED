@@ -31,49 +31,22 @@ class BookingScheduleManager
      */
     public function getScreenings(int $movieId, string $date, bool $mysteryHall = false): array
     {
-        // only screenings that are scheduled for the selected movie and date, and still have seats available
+        // The view applies scheduled/future/active filters and calculates unbooked seats.
         $startOfDay = $date . " 00:00:00";
         $endOfDay = (new DateTimeImmutable($date))->modify("+1 day")->format("Y-m-d H:i:s");
         $mysteryFlag = $mysteryHall ? 1 : 0;
         $statement = $this->connection->prepare(
-            "SELECT s.screening_id, s.movie_id, s.hall_id, s.start_time, s.end_time,
-                    s.screening_type, h.hall_name,
-                    (
-                        -- count active seats that do not have confirmed booking or live hold
-                        SELECT COUNT(*)
-                        FROM seats AS seat
-                        WHERE seat.hall_id = s.hall_id
-                          AND seat.is_active = 1
-                          AND NOT EXISTS (
-                              SELECT 1
-                              FROM booking_seats AS booked_seat
-                              INNER JOIN bookings AS booking
-                                  ON booking.booking_id = booked_seat.booking_id
-                              WHERE booked_seat.screening_id = s.screening_id
-                                AND booked_seat.seat_id = seat.seat_id
-                                AND booking.booking_status IN ('confirmed', 'completed')
-                          )
-                          AND NOT EXISTS (
-                              SELECT 1
-                              FROM active_seat_reservations AS reservation
-                              WHERE reservation.screening_id = s.screening_id
-                                AND reservation.seat_id = seat.seat_id
-                                AND (
-                                    reservation.expires_at IS NULL
-                                    OR reservation.expires_at > CURRENT_TIMESTAMP
-                                )
-                          )
-                    ) AS seats_left
-             FROM screenings AS s
-             INNER JOIN halls AS h ON h.hall_id = s.hall_id
-             WHERE s.movie_id = ?
-               AND s.status = 'scheduled'
-               AND h.is_active = 1
-               AND h.is_mystery_hall = ?
-               AND s.start_time >= ?
-               AND s.start_time < ?
-               AND s.start_time >= CURRENT_TIMESTAMP
-             ORDER BY s.start_time"
+            "SELECT availability.screening_id, availability.movie_id, availability.hall_id,
+                    availability.start_time, availability.end_time,
+                    availability.screening_type, availability.hall_name,
+                    availability.seats_available AS seats_left
+             FROM v_screening_availability AS availability
+             INNER JOIN halls AS hall ON hall.hall_id = availability.hall_id
+             WHERE availability.movie_id = ?
+               AND hall.is_mystery_hall = ?
+               AND availability.start_time >= ?
+               AND availability.start_time < ?
+             ORDER BY availability.start_time"
         );
         $statement->bind_param("iiss", $movieId, $mysteryFlag, $startOfDay, $endOfDay);
         $statement->execute();

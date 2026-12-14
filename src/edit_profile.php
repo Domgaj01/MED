@@ -8,7 +8,7 @@ confirm_logged_in();
 $userId = (int) $_SESSION["user_id"];
 
 $stmt = $conn->prepare(
-    "SELECT username, password_hash, is_active
+    "SELECT username, email, password_hash, is_active
      FROM users
      WHERE user_id = ?
      LIMIT 1"
@@ -28,6 +28,7 @@ $message = "";
 $success = false;
 
 $username = $user["username"];
+$email = is_string($user["email"]) ? $user["email"] : "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $submittedToken = $_POST["csrf_token"] ?? null;
@@ -37,6 +38,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ? $_POST["username"]
             : ""
     );
+    $newEmail = strtolower(trim(
+        is_string($_POST["email"] ?? null)
+            ? $_POST["email"]
+            : ""
+    ));
 
     $currentPassword = is_string($_POST["current_password"] ?? null)
         ? $_POST["current_password"]
@@ -54,6 +60,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $message = "Invalid form submission. Please try again.";
     } elseif ($newUsername === "" || strlen($newUsername) > 50) {
         $message = "Username must contain 1 to 50 characters.";
+    } elseif (
+        strlen($newEmail) > 250
+        || filter_var($newEmail, FILTER_VALIDATE_EMAIL) === false
+    ) {
+        $message = "Enter a valid email address.";
     } elseif ($currentPassword === "") {
         $message = "Enter your current password to save changes.";
     } elseif (!password_verify($currentPassword, $user["password_hash"])) {
@@ -67,6 +78,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $message = "The new passwords do not match.";
     } elseif (
         $newUsername === $user["username"] &&
+        strcasecmp($newEmail, $email) === 0 &&
         $newPassword === ""
     ) {
         $message = "You haven't made any changes to your profile.";
@@ -77,17 +89,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $update = $conn->prepare(
                     "UPDATE users
-                     SET username = ?, password_hash = ?
+                     SET username = ?, email = ?, password_hash = ?
                      WHERE user_id = ?"
                 );
-                $update->bind_param("ssi", $newUsername, $passwordHash, $userId);
+                $update->bind_param("sssi", $newUsername, $newEmail, $passwordHash, $userId);
             } else {
                 $update = $conn->prepare(
                     "UPDATE users
-                     SET username = ?
+                     SET username = ?, email = ?
                      WHERE user_id = ?"
                 );
-                $update->bind_param("si", $newUsername, $userId);
+                $update->bind_param("ssi", $newUsername, $newEmail, $userId);
             }
 
             $update->execute();
@@ -95,6 +107,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $_SESSION["username"] = $newUsername;
             $username = $newUsername;
+            $email = $newEmail;
             $success = true;
             $message = "Your profile has been updated successfully.";
 
@@ -102,7 +115,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["profile_update_notice"] = true;
         } catch (mysqli_sql_exception $exception) {
             if ($exception->getCode() === 1062) {
-                $message = "That username is already in use.";
+                $message = "That username or email is already in use.";
             } else {
                 error_log($exception->getMessage());
                 $message = "Something went wrong. Please try again.";
@@ -112,6 +125,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (!$success) {
         $username = $newUsername;
+        $email = $newEmail;
     }
 }
 ?>
@@ -125,7 +139,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </p>
         <h1 class="mt-3 text-3xl font-bold sm:text-4xl">Edit Profile</h1>
         <p class="mt-3 text-sm text-white/50">
-            Update your username or change your password.
+            Update your username and email or change your password.
         </p>
     </div>
 
@@ -157,6 +171,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     maxlength="50"
                     required
                     value="<?= htmlspecialchars($username, ENT_QUOTES, "UTF-8") ?>"
+                    class="mt-2 h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm text-white outline-none focus:border-red-400/70"
+                >
+            </div>
+
+            <div>
+                <label for="email" class="block text-sm font-medium text-white/80">
+                    Email address
+                </label>
+                <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    maxlength="250"
+                    autocomplete="email"
+                    required
+                    value="<?= htmlspecialchars($email, ENT_QUOTES, "UTF-8") ?>"
                     class="mt-2 h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm text-white outline-none focus:border-red-400/70"
                 >
             </div>

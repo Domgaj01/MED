@@ -75,6 +75,34 @@ $customerName = "";
 $customerEmail = "";
 $postedName = "";
 $postedEmail = "";
+$accountEmail = null;
+$accountUsername = "";
+$currentUserId = null;
+
+if (logged_in()) {
+    $currentUserId = (int) $_SESSION["user_id"];
+    $accountStatement = $conn->prepare(
+        "SELECT username, email, is_active
+         FROM users
+         WHERE user_id = ?
+         LIMIT 1"
+    );
+    $accountStatement->bind_param("i", $currentUserId);
+    $accountStatement->execute();
+    $account = $accountStatement->get_result()->fetch_assoc();
+    $accountStatement->close();
+
+    if (!$account || (int) $account["is_active"] !== 1) {
+        $_SESSION = [];
+        session_destroy();
+        redirect_to("login.php?return_to=checkout.php");
+    }
+
+    $accountUsername = (string) $account["username"];
+    $accountEmail = is_string($account["email"]) && $account["email"] !== ""
+        ? (string) $account["email"]
+        : null;
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $submittedToken = $_POST["csrf_token"] ?? null;
@@ -242,6 +270,10 @@ if (is_array($savedCustomer)) {
     $customerName = is_string($savedCustomer["name"] ?? null) ? $savedCustomer["name"] : "";
     $customerEmail = is_string($savedCustomer["email"] ?? null) ? $savedCustomer["email"] : "";
 }
+if ($currentUserId !== null) {
+    $customerName = $accountUsername;
+    $customerEmail = $accountEmail ?? "";
+}
 
 if (!is_array($selection) && $pageError === "") {
     $pageError = "Your checkout selection is missing. Return to seat selection to start again.";
@@ -362,20 +394,56 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
     $nameInput = $_POST["customer_name"] ?? null;
     $emailInput = $_POST["customer_email"] ?? null;
     $postedName = is_string($nameInput) ? trim($nameInput) : "";
-    $postedEmail = is_string($emailInput) ? trim($emailInput) : "";
+    $postedEmail = is_string($emailInput) ? strtolower(trim($emailInput)) : "";
 
-    if ($order === null) {
+    if ($currentUserId === null) {
+        $pageError = "Sign in or create an account before paying.";
+    } elseif ($order === null) {
         $pageError = "Your order is no longer available. Return to seat selection and try again.";
     } elseif ($postedName === "" || mb_strlen($postedName, "UTF-8") > 60) {
         $pageError = "Enter your name using 1 to 60 characters.";
     } elseif (
-        strlen($postedEmail) > 254
+        strlen($postedEmail) > 250
         || filter_var($postedEmail, FILTER_VALIDATE_EMAIL) === false
     ) {
         $pageError = "Enter a valid email address.";
+    } elseif ($accountEmail !== null && strcasecmp($accountEmail, $postedEmail) !== 0) {
+        $pageError = "Use the email address saved on your account. You can change it in your profile.";
     } elseif (!$stripeConfigured) {
         $pageError = "Stripe test mode is not configured. Set the test secret key, webhook secret, and app base URL.";
     } else {
+        if ($accountEmail === null) {
+            try {
+                $emailStatement = $conn->prepare(
+                    "UPDATE users
+                     SET email = ?
+                     WHERE user_id = ?
+                       AND (email IS NULL OR email = '')"
+                );
+                $emailStatement->bind_param("si", $postedEmail, $currentUserId);
+                $emailStatement->execute();
+                $emailSaved = $emailStatement->affected_rows === 1;
+                $emailStatement->close();
+
+                if (!$emailSaved) {
+                    $pageError = "Your account email changed. Refresh checkout and try again.";
+                } else {
+                    $accountEmail = $postedEmail;
+                }
+            } catch (mysqli_sql_exception $exception) {
+                if ($exception->getCode() === 1062) {
+                    $pageError = "That email address is already connected to another account.";
+                } else {
+                    error_log("Checkout account email could not be saved: " . $exception->getMessage());
+                    $pageError = "We couldn't save your account email. Please try again.";
+                }
+            }
+        }
+
+        if ($pageError !== "") {
+            $customerName = $postedName;
+            $customerEmail = $postedEmail;
+        } else {
         $_SESSION["checkout_customer"] = [
             "name" => $postedName,
             "email" => $postedEmail,
@@ -391,12 +459,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
                 if ($existingStatus === "pending") {
                     if (
                         ($existingPayment["selection_fingerprint"] ?? null) === $selectionFingerprint
+                        && is_string($existingPayment["session_id"] ?? null)
                         && is_string($existingPayment["url"] ?? null)
                         && strpos($existingPayment["url"], "https://checkout.stripe.com/") === 0
                     ) {
-                        redirect_to($existingPayment["url"]);
+                        $bookingAttached = $paymentManager->attachPendingBookingToCustomer(
+                            $existingPayment["booking_id"],
+                            $existingPayment["session_id"],
+                            $currentUserId,
+                            $postedName,
+                            $postedEmail
+                        );
+                        if ($bookingAttached) {
+                            redirect_to($existingPayment["url"]);
+                        }
+                        $pageError = "This pending checkout could not be attached to your account. Please return to seat selection and start again.";
+                    } else {
+                        $pageError = "Finish your existing Stripe checkout before creating another payment.";
                     }
-                    $pageError = "Finish your existing Stripe checkout before creating another payment.";
                 } elseif ($existingStatus === "confirmed") {
                     if (
                         ($existingPayment["selection_fingerprint"] ?? null) === $selectionFingerprint
@@ -427,9 +507,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
                     $postedName,
                     $postedEmail,
                     $order["movie_title"],
-                    isset($_SESSION["user_id"]) && (int) $_SESSION["user_id"] > 0
-    ? (int) $_SESSION["user_id"]
-    : null
+                    (int) $currentUserId
                 );
                 $pendingBookingId = $paymentOrder["booking_id"];
 
@@ -511,6 +589,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
                 $pageError = "We couldn't start the payment. Please try again.";
             }
         }
+        }
     }
 }
 
@@ -525,9 +604,22 @@ if (
     try {
         $paymentStatus = $paymentManager->getBookingStatus($paymentContext["booking_id"]);
         if ($paymentStatus === "pending") {
-            $pendingCheckoutUrl = $paymentContext["url"];
-            $pendingStatusUrl = "checkout-success.php?session_id="
-                . rawurlencode($paymentContext["session_id"]);
+            if ($currentUserId !== null && $accountEmail !== null) {
+                $bookingAttached = $paymentManager->attachPendingBookingToCustomer(
+                    $paymentContext["booking_id"],
+                    $paymentContext["session_id"],
+                    $currentUserId,
+                    $customerName,
+                    $accountEmail
+                );
+                if ($bookingAttached) {
+                    $pendingCheckoutUrl = $paymentContext["url"];
+                    $pendingStatusUrl = "checkout-success.php?session_id="
+                        . rawurlencode($paymentContext["session_id"]);
+                } else {
+                    $pageError = "This pending checkout belongs to a different account. Please start a new booking.";
+                }
+            }
         } elseif ($paymentStatus === "confirmed") {
             $confirmedBookingUrl = "checkout-success.php?session_id="
                 . rawurlencode($paymentContext["session_id"]);
@@ -553,7 +645,7 @@ if (
         <a class="text-sm font-semibold text-[#c5c5c5] transition hover:text-white" href="javascript:history.back()">&larr; Back to seat selection</a>
         <p class="mt-7 text-xs font-bold uppercase tracking-[0.18em] text-[#ef5552]">Mystery Cinema · Checkout</p>
         <h1 class="mt-2 text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">Review your order</h1>
-        <p class="mt-2 text-sm text-[#a6a6a6] sm:text-base">Check your seats and add your contact details before payment.</p>
+        <p class="mt-2 text-sm text-[#a6a6a6] sm:text-base">Check your seats, sign in or create an account, and confirm payer details before payment.</p>
     </div>
 
     <?php if ($pageError !== ""): ?>
@@ -610,9 +702,17 @@ if (
             </section>
 
             <div class="grid gap-5">
-                <?php if ($pendingCheckoutUrl !== null): ?>
+                <?php if (!logged_in()): ?>
                     <section class="rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="customer-details-title">
-                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Guest checkout</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Account required</p>
+                        <h2 class="mt-2 text-xl font-bold" id="customer-details-title">Sign in to continue</h2>
+                        <p class="mt-2 text-sm leading-6 text-[#999]">Your seat selection is saved. Sign in or create an account before paying so this booking is attached to your profile.</p>
+                        <a class="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark" href="login.php?return_to=checkout.php">Sign in</a>
+                        <a class="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="create_user.php?return_to=checkout.php">Create an account</a>
+                    </section>
+                <?php elseif ($pendingCheckoutUrl !== null): ?>
+                    <section class="rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="customer-details-title">
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Signed-in checkout</p>
                         <h2 class="mt-2 text-xl font-bold" id="customer-details-title">Your payment is waiting</h2>
                         <p class="mt-2 text-sm leading-6 text-[#999]">Your seats are temporarily held. Resume the Stripe Checkout session to finish paying, or check its status if you already paid.</p>
                         <a class="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark" href="<?= $escape($pendingCheckoutUrl) ?>">Resume secure payment</a>
@@ -626,9 +726,9 @@ if (
                     </section>
                 <?php else: ?>
                     <section class="rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="customer-details-title">
-                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Guest checkout</p>
-                        <h2 class="mt-2 text-xl font-bold" id="customer-details-title">Your contact details</h2>
-                        <p class="mt-2 text-sm leading-6 text-[#999]">Add a name and email address for your booking.</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Signed-in checkout</p>
+                        <h2 class="mt-2 text-xl font-bold" id="customer-details-title">Payer details</h2>
+                        <p class="mt-2 text-sm leading-6 text-[#999]">This booking will be saved to your account.</p>
 
                         <form class="mt-6 space-y-4" action="checkout.php" method="post">
                             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
@@ -639,8 +739,11 @@ if (
                             </label>
                             <label class="block text-sm font-medium text-[#ddd]" for="customer-email">
                                 Email address
-                                <input class="mt-2 h-12 w-full rounded-xl border border-white/10 bg-[#242424] px-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-red-400/60" id="customer-email" name="customer_email" type="email" maxlength="254" autocomplete="email" value="<?= $escape($postedEmail !== "" ? $postedEmail : $customerEmail) ?>" required>
+                                <input class="mt-2 h-12 w-full rounded-xl border border-white/10 bg-[#242424] px-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-red-400/60" id="customer-email" name="customer_email" type="email" maxlength="250" autocomplete="email" value="<?= $escape($accountEmail ?? ($postedEmail !== "" ? $postedEmail : $customerEmail)) ?>" <?= $accountEmail !== null ? "readonly" : "" ?> required>
                             </label>
+                            <?php if ($accountEmail === null): ?>
+                                <p class="text-xs leading-5 text-[#888]">This email will be saved to your account and booking. You can update it later in your profile.</p>
+                            <?php endif; ?>
                             <button class="min-h-12 w-full rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-50" type="submit" <?= $stripeConfigured ? "" : "disabled" ?>>
                                 Pay securely with Stripe
                             </button>
@@ -665,13 +768,21 @@ if (
             </div>
         </div>
     <?php else: ?>
-        <?php if ($pendingCheckoutUrl !== null): ?>
+        <?php if ($pendingCheckoutUrl !== null && logged_in()): ?>
             <section class="mb-6 rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7" aria-labelledby="pending-checkout-title">
                 <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#ef5552]">Existing checkout</p>
                 <h2 class="mt-2 text-xl font-bold" id="pending-checkout-title">Finish or verify your current payment</h2>
                 <p class="mt-2 text-sm leading-6 text-[#999]">If you already paid, check the payment status below. Do not pay again if Stripe says it is complete.</p>
                 <a class="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="<?= $escape($pendingStatusUrl) ?>">Check payment status</a>
                 <a class="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark" href="<?= $escape($pendingCheckoutUrl) ?>">Resume current checkout</a>
+        <?php elseif (!logged_in()): ?>
+            <section class="mb-6 rounded-2xl border border-white/[0.07] bg-[#191919] p-5 sm:p-7">
+                <h2 class="text-xl font-bold">Sign in to continue</h2>
+                <p class="mt-2 text-sm leading-6 text-[#999]">Sign in or create an account before paying so your booking is saved to your profile.</p>
+                <div class="mt-5 flex flex-wrap gap-3">
+                    <a class="inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-5 text-sm font-extrabold text-white transition hover:bg-accent-dark" href="login.php?return_to=checkout.php">Sign in</a>
+                    <a class="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="create_user.php?return_to=checkout.php">Create an account</a>
+                </div>
             </section>
         <?php endif; ?>
         <a class="inline-flex min-h-12 items-center rounded-xl border border-white/15 px-5 text-sm font-bold text-white transition hover:bg-white/5" href="<?= $escape($returnToSeatsUrl) ?>">Return to seat selection</a>

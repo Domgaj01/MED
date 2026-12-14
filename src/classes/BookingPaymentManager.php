@@ -21,8 +21,12 @@ class BookingPaymentManager
         string $customerName,
         string $customerEmail,
         string $movieTitle,
-        ?int $customerId = null
+        int $customerId
     ): array {
+        if ($customerId < 1) {
+            throw new InvalidArgumentException("A signed-in customer is required to create a booking.");
+        }
+
         if ($ticketQuantities === [] || $seatIds === [] || count($seatIds) > 12) {
             throw new InvalidArgumentException("The checkout selection is empty or too large.");
         }
@@ -329,6 +333,59 @@ class BookingPaymentManager
         $statement->close();
 
         return $row ? (string) $row["booking_status"] : null;
+    }
+
+    public function attachPendingBookingToCustomer(
+        int $bookingId,
+        string $sessionId,
+        int $customerId,
+        string $customerName,
+        string $customerEmail
+    ): bool {
+        if ($bookingId < 1 || $customerId < 1 || $sessionId === "") {
+            return false;
+        }
+
+        $updateStatement = $this->connection->prepare(
+            "UPDATE bookings
+             SET customer_id = ?, guest_name = ?, guest_email = ?
+             WHERE booking_id = ?
+               AND stripe_checkout_session_id = ?
+               AND booking_status = 'pending'
+               AND (customer_id IS NULL OR customer_id = ?)"
+        );
+        $updateStatement->bind_param(
+            "issisi",
+            $customerId,
+            $customerName,
+            $customerEmail,
+            $bookingId,
+            $sessionId,
+            $customerId
+        );
+        $updateStatement->execute();
+        $updated = $updateStatement->affected_rows === 1;
+        $updateStatement->close();
+
+        if ($updated) {
+            return true;
+        }
+
+        $checkStatement = $this->connection->prepare(
+            "SELECT booking_id
+             FROM bookings
+             WHERE booking_id = ?
+               AND stripe_checkout_session_id = ?
+               AND booking_status = 'pending'
+               AND customer_id = ?
+             LIMIT 1"
+        );
+        $checkStatement->bind_param("isi", $bookingId, $sessionId, $customerId);
+        $checkStatement->execute();
+        $isAttached = $checkStatement->get_result()->fetch_assoc() !== null;
+        $checkStatement->close();
+
+        return $isAttached;
     }
 
     public function getBookingSeatIds(int $bookingId): array
