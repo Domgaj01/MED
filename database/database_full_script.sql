@@ -616,25 +616,6 @@ INSERT INTO tmp_movie_genres (title, genre) VALUES
 ('Blade Runner 2049', 'Sci-Fi'), ('Blade Runner 2049', 'Thriller'),
 ('The Notebook', 'Romance'), ('The Notebook', 'Drama'),
 ('Titanic', 'Romance'), ('Titanic', 'Drama'),
-('Crazy Rich Asians', 'Romance'), ('Crazy Rich Asians', 'Comedy'),
-('Superbad', 'Comedy'),
-('Knives Out', 'Comedy'), ('Knives Out', 'Crime'),
-('Gone Girl', 'Thriller'), ('Gone Girl', 'Drama'),
-('Amélie', 'Romance'), ('Amélie', 'Comedy'),
-('Jurassic Park', 'Sci-Fi'), ('Jurassic Park', 'Adventure'), ('Jurassic Park', 'Action'),
-('Back to the Future', 'Sci-Fi'), ('Back to the Future', 'Comedy'), ('Back to the Future', 'Adventure'),
-('Mean Girls', 'Comedy'),
-('Prisoners', 'Thriller'), ('Prisoners', 'Crime'),
-('Whiplash', 'Drama'),
-('Joker', 'Drama'), ('Joker', 'Crime'), ('Joker', 'Thriller');
-
-INSERT IGNORE INTO MOVIE_GENRES (movie_id, genre_id)
-SELECT m.movie_id, g.genre_id
-FROM tmp_movie_genres t
-JOIN MOVIES m ON m.movie_title = t.title
-JOIN GENRES g ON g.genre_name = t.genre;
-
-DROP TEMPORARY TABLE tmp_movie_genres;
 
 -- ---------- Ticket types ----------
 INSERT INTO ticket_types (ticket_type_name, min_age) VALUES
@@ -795,3 +776,116 @@ FROM GENRES g
 LEFT JOIN MOVIE_GENRES mg ON mg.genre_id = g.genre_id
 GROUP BY g.genre_id, g.genre_name
 ORDER BY movies DESC;
+
+-- ============================================================
+-- POSTERS FIX!
+-- ============================================================
+
+UPDATE MOVIES
+SET movie_poster_url = CASE movie_title
+    WHEN 'The Godfather' THEN 'https://image.tmdb.org/t/p/w500/3bhkrj58Vtu7enYsRolD1fZdja1.jpg'
+    WHEN 'Fight Club' THEN 'https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg'
+    WHEN 'The Shawshank Redemption' THEN 'https://image.tmdb.org/t/p/w500/q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg'
+    WHEN 'Se7en' THEN 'https://m.media-amazon.com/images/M/MV5BOTUwODM5MTctZjczMi00OTk4LTg3NWUtNmVhMTAzNTNjYjcyXkEyXkFqcGdeQXVyNjU0OTQ0OTY@._V1_SX300.jpg'
+    WHEN 'The Silence of the Lambs' THEN 'https://m.media-amazon.com/images/M/MV5BNjNhZTk0ZmEtNjJhMi00YzFlLWE1MmEtYzM1M2ZmMGMwMTU4XkEyXkFqcGdeQXVyNjU0OTQ0OTY@._V1_SX300.jpg'
+    WHEN 'Get Out' THEN 'https://m.media-amazon.com/images/M/MV5BMjUxMDQwNjcyNl5BMl5BanBnXkFtZTgwNzcwMzc0MTI@._V1_SX300.jpg'
+    WHEN 'A Quiet Place' THEN 'https://m.media-amazon.com/images/M/MV5BMjI0MDMzNTQ0M15BMl5BanBnXkFtZTgwMTM5NzM3NDM@._V1_SX300.jpg'
+    WHEN 'The Conjuring' THEN 'https://image.tmdb.org/t/p/w500/wVYREutTvI2tmxr6ujrHT704wGF.jpg'
+    WHEN 'Hereditary' THEN 'https://m.media-amazon.com/images/M/MV5BOTU5MDg3OGItZWQ1Ny00ZGVmLTg2YTUtMzBkYzQ1YWIwZjlhXkEyXkFqcGdeQXVyNTAzMTY4MDA@._V1_SX300.jpg'
+    WHEN 'Toy Story' THEN 'https://m.media-amazon.com/images/M/MV5BMDU2ZWJlMjktMTRhMy00ZTA5LWEzNDgtYmNmZTEwZTViZWJkXkEyXkFqcGdeQXVyNDQ2OTk4MzI@._V1_SX300.jpg'
+    WHEN 'Finding Nemo' THEN 'https://image.tmdb.org/t/p/w500/5lc6nQc0VhWFYFbNv016xze8Jvy.jpg'
+    WHEN 'Shrek' THEN 'https://image.tmdb.org/t/p/w500/iB64vpL3dIObOtMZgX3RqdVdQDc.jpg'
+    WHEN 'Coco' THEN 'https://m.media-amazon.com/images/M/MV5BYjQ5NjM0Y2YtNjZkNC00ZDhkLWJjMWItN2QyNzFkMDE3ZjAxXkEyXkFqcGdeQXVyODIxMzk5NjA@._V1_SX300.jpg'
+    WHEN 'The Lord of the Rings: The Fellowship of the Ring' THEN 'https://m.media-amazon.com/images/M/MV5BN2EyZjM3NzUtNWUzMi00MTgxLWI0NTctMzY4M2VlOTdjZWRiXkEyXkFqcGdeQXVyNDUzOTQ5MjY@._V1_SX300.jpg'
+    WHEN 'Harry Potter and the Philosopher''s Stone' THEN 'https://image.tmdb.org/t/p/w500/wuMc08IPKEatf9rnMNXvIDxqP4W.jpg'
+    WHEN 'Pirates of the Caribbean: The Curse of the Black Pearl' THEN 'https://m.media-amazon.com/images/M/MV5BNGYyZGM5MGMtYTY2Ni00M2Y1LWIzNjQtYWUzM2VlNGVhMDNhXkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_SX300.jpg'
+    WHEN 'Mad Max: Fury Road' THEN 'https://m.media-amazon.com/images/M/MV5BN2EwM2I5OWMtMGQyMi00Zjg1LWJkNTctZTdjYTA4OGUwZjMyXkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_SX300.jpg'
+    WHEN 'Avengers: Endgame' THEN 'https://m.media-amazon.com/images/M/MV5BMTc5MDE2ODcwNV5BMl5BanBnXkFtZTgwMzI2NzQ2NzM@._V1_SX300.jpg'
+    WHEN 'Guardians of the Galaxy' THEN 'https://m.media-amazon.com/images/M/MV5BMTAwMjU5OTgxNjZeQTJeQWpwZ15BbWU4MDUxNDYxODEx._V1_SX300.jpg'
+    WHEN 'Dune' THEN 'https://m.media-amazon.com/images/M/MV5BN2FjNmEyNWMtYzM0ZS00NjIyLTg5YzYtYThlMGVjNzE1OGViXkEyXkFqcGdeQXVyMTkxNjUyNQ@@._V1_SX300.jpg'
+    WHEN 'Blade Runner 2049' THEN 'https://m.media-amazon.com/images/M/MV5BNzA1Njg4NzYxOV5BMl5BanBnXkFtZTgwODk5NjU3MzI@._V1_SX300.jpg'
+    WHEN 'The Notebook' THEN 'https://m.media-amazon.com/images/M/MV5BMTk3OTM5Njg5M15BMl5BanBnXkFtZTYwMzA0ODI3._V1_SX300.jpg'
+    WHEN 'Titanic' THEN 'https://image.tmdb.org/t/p/w500/9xjZS2rlVxm8SFx8kPC3aIGCOYQ.jpg'
+    WHEN 'Crazy Rich Asians' THEN 'https://image.tmdb.org/t/p/w500/1XxL4LJ5WHdrcYcihEZUCgNCpAW.jpg'
+    WHEN 'Superbad' THEN 'https://image.tmdb.org/t/p/w500/ek8e8txUyUwd2BNqj6lFEerJfbq.jpg'
+    WHEN 'Knives Out' THEN 'https://m.media-amazon.com/images/M/MV5BMGUwZjliMTAtNzAxZi00MWNiLWE2NzgtZGUxMGQxZjhhNDRiXkEyXkFqcGdeQXVyNjU1NzU3MzE@._V1_SX300.jpg'
+    WHEN 'Gone Girl' THEN 'https://m.media-amazon.com/images/M/MV5BMTk0MDQ3MzAzOV5BMl5BanBnXkFtZTgwNzU1NzE3MjE@._V1_SX300.jpg'
+    WHEN 'Amélie' THEN 'https://m.media-amazon.com/images/M/MV5BNDg4NjM1YjMtYmNhZC00MjM0LWFiZmYtNGY1YjA3MzZmODc5XkEyXkFqcGdeQXVyNDk3NzU2MTQ@._V1_SX300.jpg'
+    WHEN 'Jurassic Park' THEN 'https://m.media-amazon.com/images/M/MV5BMjM2MDgxMDg0Nl5BMl5BanBnXkFtZTgwNTM2OTM5NDE@._V1_SX300.jpg'
+    WHEN 'Back to the Future' THEN 'https://image.tmdb.org/t/p/w500/vN5B5WgYscRGcQpVhHl6p9DDTP0.jpg'
+    WHEN 'Mean Girls' THEN 'https://m.media-amazon.com/images/M/MV5BMjE1MDQ4MjI1OV5BMl5BanBnXkFtZTcwNzcwODAzMw@@._V1_SX300.jpg'
+    WHEN 'Prisoners' THEN 'https://m.media-amazon.com/images/M/MV5BMTg0NTIzMjQ1NV5BMl5BanBnXkFtZTcwNDc3MzM5OQ@@._V1_SX300.jpg'
+    WHEN 'Whiplash' THEN 'https://m.media-amazon.com/images/M/MV5BOTA5NDZlZGUtMjAxOS00YTRkLTkwYmMtYWQ0NWEwZDZiNjEzXkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_SX300.jpg'
+    WHEN 'Joker' THEN 'https://m.media-amazon.com/images/M/MV5BNGVjNWI4ZGUtNzE0MS00YTJmLWE0ZDctN2ZiYTk2YmI3NTYyXkEyXkFqcGdeQXVyMTkxNjUyNQ@@._V1_SX300.jpg'
+    ELSE movie_poster_url
+END
+WHERE movie_title IN (
+    'The Godfather', 'Fight Club', 'The Shawshank Redemption', 'Se7en',
+    'The Silence of the Lambs', 'Get Out', 'A Quiet Place', 'The Conjuring',
+    'Hereditary', 'Toy Story', 'Finding Nemo', 'Shrek', 'Coco',
+    'The Lord of the Rings: The Fellowship of the Ring',
+    'Harry Potter and the Philosopher''s Stone',
+    'Pirates of the Caribbean: The Curse of the Black Pearl',
+    'Mad Max: Fury Road', 'Avengers: Endgame', 'Guardians of the Galaxy',
+    'Dune', 'Blade Runner 2049', 'The Notebook', 'Titanic',
+    'Crazy Rich Asians', 'Superbad', 'Knives Out', 'Gone Girl', 'Amélie',
+    'Jurassic Park', 'Back to the Future', 'Mean Girls', 'Prisoners',
+    'Whiplash', 'Joker'
+);
+-- ============================================================
+-- SCREENINGS FIX!
+-- ============================================================
+
+
+INSERT INTO screenings
+    (movie_id, hall_id, start_time, end_time, screening_type, status)
+WITH RECURSIVE dates AS (
+    SELECT DATE('2026-12-14') AS show_date
+    UNION ALL
+    SELECT DATE_ADD(show_date, INTERVAL 1 DAY)
+    FROM dates
+    WHERE show_date < '2026-12-21'
+),
+slots AS (
+    SELECT '13:00:00' AS show_time
+    UNION ALL SELECT '16:00:00'
+    UNION ALL SELECT '19:00:00'
+)
+SELECT
+    m.movie_id,
+    h.hall_id,
+    TIMESTAMP(d.show_date, s.show_time),
+    DATE_ADD(
+        TIMESTAMP(d.show_date, s.show_time),
+        INTERVAL m.movie_duration MINUTE
+    ),
+    'regular',
+    'scheduled'
+FROM MOVIES m
+CROSS JOIN dates d
+CROSS JOIN slots s
+CROSS JOIN halls h
+WHERE m.movie_title = 'A Quiet Place'
+  AND m.movie_is_available = 1
+  AND h.is_active = 1;
+
+
+INSERT INTO screening_ticket_prices
+    (screening_id, ticket_type_id, ticket_price)
+SELECT
+    s.screening_id,
+    t.ticket_type_id,
+    CASE t.ticket_type_name
+        WHEN 'Adult'  THEN 115.00
+        WHEN 'Child'  THEN 75.00
+        WHEN 'Senior' THEN 85.00
+    END
+FROM screenings s
+JOIN MOVIES m
+    ON m.movie_id = s.movie_id
+CROSS JOIN ticket_types t
+WHERE m.movie_title = 'A Quiet Place'
+  AND DATE(s.start_time) BETWEEN '2026-12-14' AND '2026-12-21'
+  AND s.screening_type = 'regular'
+  AND s.status = 'scheduled';
+
