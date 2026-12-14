@@ -1,17 +1,17 @@
 -- ============================================================
 -- Mystery Cinema - complete database setup script
 -- Import via phpMyAdmin (Import tab or SQL tab).
--- Creates database `mystery_cinema` from scratch (drops it first if it exists).
+-- Creates database `mysterycinema` from scratch (drops it first if it exists).
 -- Contents: tables, triggers, views, sample data.
 -- ============================================================
 
 SET NAMES utf8mb4;
 
-DROP DATABASE IF EXISTS mystery_cinema;
-CREATE DATABASE mystery_cinema
+DROP DATABASE IF EXISTS mysterycinema;
+CREATE DATABASE mysterycinema
     DEFAULT CHARACTER SET utf8mb4
     DEFAULT COLLATE utf8mb4_unicode_ci;
-USE mystery_cinema;
+USE mysterycinema;
 
 -- ============================================================
 -- 1) TABLES
@@ -219,16 +219,17 @@ CREATE TABLE food_drinks_products (
     description VARCHAR(255) NULL,
     image_url VARCHAR(500) NULL,
     price DECIMAL(8,2) NOT NULL,
-    category_id INT NOT NULL,
+    category VARCHAR(20) NOT NULL DEFAULT 'popcorn',
+    category_id INT NULL,
     is_available TINYINT(1) NOT NULL DEFAULT 1,
     display_order INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     INDEX idx_food_drinks_category_available_order
-        (category_id, is_available, display_order),
+        (category, is_available, display_order),
 
     UNIQUE KEY uq_food_drinks_product_category
-        (title, category_id),
+        (title, category),
 
     CONSTRAINT fk_food_drinks_category
         FOREIGN KEY (category_id)
