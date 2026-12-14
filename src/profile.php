@@ -42,7 +42,7 @@ $sql = "
         b.cancelled_at,
         s.start_time,
         s.end_time,
-        m.movie_title,
+        COALESCE(m.movie_title, 'Mystery Cinema') AS movie_title,
         h.hall_name,
         p.payment_status,
         p.payment_method,
@@ -57,7 +57,7 @@ $sql = "
     FROM bookings AS b
     INNER JOIN screenings AS s
         ON s.screening_id = b.screening_id
-    INNER JOIN MOVIES AS m
+    LEFT JOIN MOVIES AS m
         ON m.movie_id = s.movie_id
     INNER JOIN halls AS h
         ON h.hall_id = s.hall_id
@@ -85,7 +85,7 @@ $sql = "
         b.cancelled_at,
         s.start_time,
         s.end_time,
-        m.movie_title,
+        COALESCE(m.movie_title, 'Mystery Cinema'),
         h.hall_name,
         p.payment_status,
         p.payment_method,
@@ -247,7 +247,8 @@ if ($stmt) {
                         <div>
                             <p class="text-white/40">Total amount</p>
                             <p class="mt-1 font-medium">
-                                <?= number_format((float) $booking["total_amount"], 2, ",", " ") ?> €
+                            <?= number_format((float) $booking["total_amount"], 2, ",", " ") ?>
+                            <?= htmlspecialchars($booking["currency"] ?? "DKK", ENT_QUOTES, "UTF-8") ?>
                             </p>
                         </div>
                     </div>
