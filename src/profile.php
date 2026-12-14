@@ -7,7 +7,7 @@ confirm_logged_in();
 $userId = (int) $_SESSION["user_id"];
 
 $stmt = $conn->prepare(
-    "SELECT user_id, username, role, is_active, created_at
+    "SELECT user_id, username, email, role, is_active, created_at
      FROM users
      WHERE user_id = ?
      LIMIT 1"
@@ -26,6 +26,7 @@ if (!$user || (int) $user["is_active"] !== 1) {
 }
 
 $username = (string) $user["username"];
+$email = is_string($user["email"]) ? $user["email"] : "";
 $memberSince = date("d M Y", strtotime($user["created_at"]));
 
 $bookings = [];
@@ -149,6 +150,15 @@ if ($stmt) {
                 </p>
                 <p class="mt-2 font-medium">
                     <?= htmlspecialchars($memberSince, ENT_QUOTES, "UTF-8") ?>
+                </p>
+            </div>
+
+            <div>
+                <p class="text-xs uppercase tracking-wide text-white/40">
+                    Email address
+                </p>
+                <p class="mt-2 font-medium">
+                    <?= htmlspecialchars($email, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>
                 </p>
             </div>
 

@@ -2,8 +2,11 @@
 require_once __DIR__ . "/parts/session.php";
 require_once __DIR__ . "/parts/db.php";
 
+$returnToCheckout = ($_GET["return_to"] ?? $_POST["return_to"] ?? "") === "checkout.php";
+$returnTo = $returnToCheckout ? "checkout.php" : "index.php";
+
 if (logged_in()) {
-    redirect_to("index.php");
+    redirect_to($returnTo);
 }
 
 $message = isset($_GET["logout"]) ? "You are now logged out." : "";
@@ -33,7 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["user_id"] = $userId;
             $_SESSION["username"] = $foundUsername;
             $_SESSION["role"] = $role;
-            redirect_to("index.php");
+            redirect_to($returnTo);
         }
 
         $stmt->close();
@@ -72,7 +75,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             </div>
         <?php endif; ?>
 
-        <form action="login.php" method="post" class="space-y-5">
+        <form action="login.php<?= $returnToCheckout ? "?return_to=checkout.php" : "" ?>" method="post" class="space-y-5">
+            <?php if ($returnToCheckout): ?>
+                <input type="hidden" name="return_to" value="checkout.php">
+            <?php endif; ?>
             <label class="block text-sm font-medium text-white/80" for="username">
                 Username
                 <input class="mt-2.5 h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm text-white outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-red-400/70 focus:ring-4 focus:ring-red-500/10" id="username" name="username" type="text" maxlength="50" autocomplete="username" placeholder="Your username" required>
@@ -86,7 +92,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             </button>
         </form>
 
-        <p class="mt-8 text-center text-sm text-white/45">New to Mystery Cinema? <a class="font-semibold text-white transition hover:text-[#ff7774]" href="create_user.php">Create an account</a></p>
+        <p class="mt-8 text-center text-sm text-white/45">New to Mystery Cinema? <a class="font-semibold text-white transition hover:text-[#ff7774]" href="create_user.php<?= $returnToCheckout ? "?return_to=checkout.php" : "" ?>">Create an account</a></p>
         <div class="mt-8 flex items-center justify-center gap-2 text-xs text-white/30">
             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 8V5.75a4 4 0 1 1 8 0V8m-9 0h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             Your account is protected and secure

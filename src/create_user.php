@@ -3,42 +3,70 @@ require_once __DIR__ . "/parts/session.php";
 require_once __DIR__ . "/parts/db.php";
 
 if (logged_in()) {
-    redirect_to("index.php");
+    redirect_to(($_GET["return_to"] ?? "") === "checkout.php" ? "checkout.php" : "index.php");
 }
 
 $message = "";
 $success = false;
+$returnToCheckout = ($_GET["return_to"] ?? $_POST["return_to"] ?? "") === "checkout.php";
+
+if (!isset($_SESSION["create_user_csrf_token"]) || !is_string($_SESSION["create_user_csrf_token"])) {
+    $_SESSION["create_user_csrf_token"] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION["create_user_csrf_token"];
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $usernameInput = $_POST["username"] ?? null;
+    $emailInput = $_POST["email"] ?? null;
     $passwordInput = $_POST["password"] ?? null;
     $confirmPasswordInput = $_POST["confirm_password"] ?? null;
     $username = is_string($usernameInput) ? trim($usernameInput) : "";
+    $email = is_string($emailInput) ? strtolower(trim($emailInput)) : "";
     $password = is_string($passwordInput) ? $passwordInput : "";
     $confirmPassword = is_string($confirmPasswordInput) ? $confirmPasswordInput : "";
+    $submittedToken = $_POST["csrf_token"] ?? null;
 
-    if ($username === "" || mb_strlen($username, "UTF-8") > 50) {
+    if (!is_string($submittedToken) || !hash_equals($csrfToken, $submittedToken)) {
+        $message = "Your registration session expired. Please try again.";
+    } elseif ($username === "" || mb_strlen($username, "UTF-8") > 50) {
         $message = "Enter a username of 1 to 50 characters.";
+    } elseif (strlen($email) > 250 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        $message = "Enter a valid email address.";
     } elseif (strlen($password) < 8 || strlen($password) > 72) {
         $message = "Use a password between 8 and 72 characters.";
     } elseif ($password !== $confirmPassword) {
         $message = "The passwords do not match.";
     } else {
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)");
-        $stmt->bind_param("ss", $username, $passwordHash);
+        $stmt = $conn->prepare("INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)");
+        $stmt->bind_param("sss", $username, $email, $passwordHash);
+        $created = false;
+        $userId = 0;
 
         try {
             $stmt->execute();
-            $success = true;
-            $message = "Account created. You can now log in.";
+            $created = true;
+            $userId = (int) $conn->insert_id;
         } catch (mysqli_sql_exception $exception) {
             if ($exception->getCode() !== 1062) {
                 throw $exception;
             }
-            $message = "That username is already in use.";
+            $message = "That username or email is already in use.";
         } finally {
             $stmt->close();
+        }
+
+        if ($created && $returnToCheckout) {
+            session_regenerate_id(true);
+            $_SESSION["user_id"] = $userId;
+            $_SESSION["username"] = $username;
+            $_SESSION["role"] = "customer";
+            redirect_to("checkout.php");
+        }
+
+        if ($created) {
+            $success = true;
+            $message = "Account created. You can now log in.";
         }
     }
 }
@@ -75,10 +103,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php endif; ?>
 
         <?php if (!$success): ?>
-            <form action="create_user.php" method="post" class="space-y-4">
+            <form action="create_user.php<?= $returnToCheckout ? "?return_to=checkout.php" : "" ?>" method="post" class="space-y-4">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, "UTF-8") ?>">
+                <?php if ($returnToCheckout): ?>
+                    <input type="hidden" name="return_to" value="checkout.php">
+                <?php endif; ?>
                 <label class="block text-sm font-medium text-white/80" for="username">
                     Username
                     <input class="mt-2.5 h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm text-white outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-red-400/70 focus:ring-4 focus:ring-red-500/10" id="username" name="username" type="text" maxlength="50" autocomplete="username" placeholder="Choose a username" required>
+                </label>
+                <label class="block text-sm font-medium text-white/80" for="email">
+                    Email address
+                    <input class="mt-2.5 h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm text-white outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-red-400/70 focus:ring-4 focus:ring-red-500/10" id="email" name="email" type="email" maxlength="250" autocomplete="email" placeholder="you@example.com" required>
                 </label>
                 <label class="block text-sm font-medium text-white/80" for="password">
                     Password
@@ -94,12 +130,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </button>
             </form>
         <?php else: ?>
-            <a class="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b90504] px-5 text-sm font-bold text-white shadow-lg shadow-red-950/30 transition hover:bg-[#d20b09] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-300" href="login.php">
+            <a class="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b90504] px-5 text-sm font-bold text-white shadow-lg shadow-red-950/30 transition hover:bg-[#d20b09] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-300" href="login.php<?= $returnToCheckout ? "?return_to=checkout.php" : "" ?>">
                 Continue to sign in <span class="transition-transform group-hover:translate-x-1" aria-hidden="true">&rarr;</span>
             </a>
         <?php endif; ?>
 
-        <p class="mt-8 text-center text-sm text-white/45">Already have an account? <a class="font-semibold text-white transition hover:text-[#ff7774]" href="login.php">Sign in</a></p>
+        <p class="mt-8 text-center text-sm text-white/45">Already have an account? <a class="font-semibold text-white transition hover:text-[#ff7774]" href="login.php<?= $returnToCheckout ? "?return_to=checkout.php" : "" ?>">Sign in</a></p>
     </section>
 </main>
 
