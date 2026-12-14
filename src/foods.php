@@ -165,7 +165,7 @@ include __DIR__ . '/./header.php';
             </div>
 
             <a
-                href="/MED/movies.php"
+                href="/MED/src/movies.php"
                 class="inline-flex min-h-12 w-full shrink-0 items-center justify-center rounded-xl bg-accent px-7 py-3 text-sm font-bold text-white transition-colors duration-300 hover:bg-accent-dark md:w-auto"
             >
                 Book a Movie

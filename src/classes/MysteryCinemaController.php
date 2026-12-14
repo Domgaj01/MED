@@ -266,7 +266,7 @@ class MysteryCinemaController extends AdminPageController
         }
 
         if (empty($candidateMovies)) {
-            $this->error = "Nemáme dostatok filmov na vytvorenie Mystery Match.";
+            $this->error = "You don't have any available movies for a Mystery Match. Please select different favourite movies.";
             return;
         }
 
