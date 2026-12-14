@@ -20,7 +20,8 @@ class BookingPaymentManager
         array $seatIds,
         string $customerName,
         string $customerEmail,
-        string $movieTitle
+        string $movieTitle,
+        ?int $customerId = null
     ): array {
         if ($ticketQuantities === [] || $seatIds === [] || count($seatIds) > 12) {
             throw new InvalidArgumentException("The checkout selection is empty or too large.");
@@ -184,10 +185,17 @@ class BookingPaymentManager
 
             $bookingStatement = $this->connection->prepare(
                 "INSERT INTO bookings
-                    (screening_id, booking_status, total_amount, guest_name, guest_email)
-                 VALUES (?, 'pending', ?, ?, ?)"
+                    (customer_id, screening_id, booking_status, total_amount, guest_name, guest_email)
+                 VALUES (?, ?, 'pending', ?, ?, ?)"
             );
-            $bookingStatement->bind_param("isss", $screeningId, $amount, $customerName, $customerEmail);
+            $bookingStatement->bind_param(
+                "iisss",
+                $customerId,
+                $screeningId,
+                $amount,
+                $customerName,
+                $customerEmail
+            );
             $bookingStatement->execute();
             $bookingId = (int) $this->connection->insert_id;
             $bookingStatement->close();
@@ -275,6 +283,23 @@ class BookingPaymentManager
             if (!$updated) {
                 throw new RuntimeException("The pending booking could not be linked to its Stripe session.");
             }
+
+            $paymentStatement = $this->connection->prepare(
+                "INSERT INTO payments
+                    (booking_id, amount, currency, payment_method, payment_status, transaction_reference)
+                 SELECT booking_id, total_amount, 'DKK', 'Stripe', 'pending', ?
+                 FROM bookings
+                 WHERE booking_id = ?"
+            );
+            $paymentStatement->bind_param("si", $sessionId, $bookingId);
+            $paymentStatement->execute();
+
+            if ($paymentStatement->affected_rows !== 1) {
+                $paymentStatement->close();
+                throw new RuntimeException("The payment record could not be created.");
+            }
+
+            $paymentStatement->close();
 
             $holdExpiresAt = $sessionExpiresAt + 900;
             $reservationStatement = $this->connection->prepare(
@@ -445,6 +470,22 @@ class BookingPaymentManager
             $updateStatement->bind_param("si", $status, $bookingId);
             $updateStatement->execute();
             $updateStatement->close();
+
+            $paymentStatus = ($status === "confirmed") ? "paid" : "failed";
+
+$paymentStatement = $this->connection->prepare(
+    "UPDATE payments
+     SET payment_status = ?,
+         paid_at = CASE
+             WHEN ? = 'paid' THEN CURRENT_TIMESTAMP
+             ELSE NULL
+         END
+     WHERE booking_id = ? AND payment_status = 'pending'"
+);
+
+$paymentStatement->bind_param("ssi", $paymentStatus, $paymentStatus, $bookingId);
+$paymentStatement->execute();
+$paymentStatement->close();
 
             $reservationStatement = $this->connection->prepare(
                 "DELETE FROM active_seat_reservations WHERE booking_id = ?"

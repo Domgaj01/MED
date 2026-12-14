@@ -426,7 +426,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $pageError === "" && ($_POST["actio
                     $selection["seat_ids"],
                     $postedName,
                     $postedEmail,
-                    $order["movie_title"]
+                    $order["movie_title"],
+                    isset($_SESSION["user_id"]) && (int) $_SESSION["user_id"] > 0
+    ? (int) $_SESSION["user_id"]
+    : null
                 );
                 $pendingBookingId = $paymentOrder["booking_id"];
 
