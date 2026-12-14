@@ -334,6 +334,27 @@ CREATE TABLE contact_messages (
     status ENUM('new', 'read') DEFAULT 'new'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    booking_id INT NOT NULL,
+    amount DECIMAL(8,2) NOT NULL,
+    currency CHAR(3) NOT NULL DEFAULT 'DKK',
+    payment_method VARCHAR(30) NOT NULL,
+    payment_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    transaction_reference VARCHAR(100) UNIQUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    paid_at DATETIME NULL,
+
+    INDEX idx_payments_booking_date (booking_id, created_at),
+    INDEX idx_payments_status_date (payment_status, created_at),
+
+    CONSTRAINT fk_payments_booking
+        FOREIGN KEY (booking_id)
+        REFERENCES bookings(booking_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- ============================================================
 -- 2) TRIGGERS
