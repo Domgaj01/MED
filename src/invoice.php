@@ -1,16 +1,21 @@
+
 <?php
 require_once __DIR__ . "/parts/session.php";
 require_once __DIR__ . "/parts/db.php";
+require_once __DIR__ . "/parts/admin_access.php";
 
 confirm_logged_in();
 
 $userId = (int) $_SESSION["user_id"];
+$isAdmin = current_user_is_admin($conn);
+
 $bookingId = filter_input(INPUT_GET, "booking_id", FILTER_VALIDATE_INT);
 
 if (!$bookingId || $bookingId < 1) {
     http_response_code(400);
     exit("Invalid booking ID.");
 }
+
 
 $sql = "
     SELECT
@@ -44,8 +49,8 @@ $sql = "
     INNER JOIN payments AS p
         ON p.booking_id = b.booking_id
     WHERE b.booking_id = ?
-      AND b.customer_id = ?
-      AND b.booking_status = 'confirmed'
+    AND (? = 1 OR b.customer_id = ?)
+    AND b.booking_status = 'confirmed'
       AND p.payment_status = 'paid'
     ORDER BY p.paid_at DESC, p.payment_id DESC
     LIMIT 1
@@ -59,7 +64,7 @@ if (!$stmt) {
     exit("Invoice is temporarily unavailable.");
 }
 
-$stmt->bind_param("ii", $bookingId, $userId);
+$stmt->bind_param("iii", $bookingId, $isAdmin, $userId);
 $stmt->execute();
 
 $invoice = $stmt->get_result()->fetch_assoc();
@@ -84,10 +89,10 @@ function invoice_escape($value): string
 <main class="mx-auto min-h-[650px] max-w-4xl px-6 py-12">
 
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-        <a href="profile.php#payments"
-           class="text-sm text-white/60 hover:text-white">
-            &larr; Back to My Payments
-        </a>
+        <a href="<?= $isAdmin ? 'manage_bookings.php' : 'profile.php#payments' ?>"
+        class="text-sm text-white/60 hover:text-white">
+        &larr; <?= $isAdmin ? 'Back to Booking Overview' : 'Back to My Payments' ?>
+            </a>
 
         <button onclick="window.print()"
                 class="rounded-xl bg-[#b90504] px-6 py-3 text-sm font-bold text-white hover:bg-[#d20b09]">
